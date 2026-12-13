@@ -8,6 +8,7 @@
 # consistent; it does not boot the ISO or install a rootfs.
 #
 # Usage: tests/verify-release-assets.sh <dir> [--tag vX.Y.Z] [--min-iso-bytes N]
+#                                     [--max-asset-bytes N]
 #
 # Checks, each fatal:
 #   - every expected file exists and is non-empty: the ISO and its .sha256, the
@@ -21,25 +22,30 @@
 #   - release-metadata.json is valid JSON, names --tag when given, and lists
 #     digests equal to the real files'
 #   - nothing else is present (a stray log would be published with the release)
+#   - no file is larger than --max-asset-bytes (default 2147483647: GitHub refuses
+#     a release asset of 2 GiB or more, and v0.3.1 lost its ISO and tarballs that
+#     way after the small files had already been uploaded)
 #   - no unfilled placeholder (@TOKEN@, REPLACE_WITH) survives in a generated file
 #
 # Exit 0 only if all hold.
 
 set -uo pipefail
 
-DIR=""; TAG=""; MIN_ISO=$((256 * 1024 * 1024))
+DIR=""; TAG=""; MIN_ISO=$((256 * 1024 * 1024)); MAX_ASSET=2147483647
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --tag) [[ $# -ge 2 ]] || { echo "--tag needs a value" >&2; exit 2; }; TAG="$2"; shift 2 ;;
     --min-iso-bytes) [[ $# -ge 2 ]] || { echo "--min-iso-bytes needs a value" >&2; exit 2; }; MIN_ISO="$2"; shift 2 ;;
-    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --max-asset-bytes) [[ $# -ge 2 ]] || { echo "--max-asset-bytes needs a value" >&2; exit 2; }; MAX_ASSET="$2"; shift 2 ;;
+    -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "Unknown option: $1" >&2; exit 2 ;;
     *) [[ -z "$DIR" ]] || { echo "Unexpected argument: $1" >&2; exit 2; }; DIR="$1"; shift ;;
   esac
 done
-[[ -n "$DIR" && -d "$DIR" ]] || { echo "usage: $0 <dir> [--tag vX.Y.Z] [--min-iso-bytes N]" >&2; exit 2; }
+[[ -n "$DIR" && -d "$DIR" ]] || { echo "usage: $0 <dir> [--tag vX.Y.Z] [--min-iso-bytes N] [--max-asset-bytes N]" >&2; exit 2; }
 command -v jq >/dev/null 2>&1 || { echo "jq is required" >&2; exit 2; }
 [[ "$MIN_ISO" =~ ^[0-9]+$ ]] || { echo "--min-iso-bytes must be a number" >&2; exit 2; }
+[[ "$MAX_ASSET" =~ ^[0-9]+$ ]] || { echo "--max-asset-bytes must be a number" >&2; exit 2; }
 
 FAIL=0
 bad() { printf '  [FAIL] %s\n' "$*" >&2; FAIL=1; }
@@ -66,6 +72,17 @@ while IFS= read -r present; do
 done < <(cd "$DIR" && find . -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
 # Without every file the remaining checks would only repeat the same failure.
 [[ $FAIL -eq 0 ]] || { echo "==> release assets INCOMPLETE" >&2; exit 1; }
+
+# --- size limit ----------------------------------------------------------------------
+# The upload is not all-or-nothing: on v0.3.1 the small files (install.sh, the plugin,
+# release-metadata.json, SHA256SUMS) landed and every file over the limit was refused,
+# so the published installer pointed at tarballs that were never attached. Refuse here,
+# before anything is uploaded.
+for f in "${expected[@]}"; do
+  fsize="$(stat -c %s "$DIR/$f")"
+  [[ "$fsize" -le "$MAX_ASSET" ]] || bad "$f is $fsize bytes, over the $MAX_ASSET-byte release asset limit"
+done
+[[ $FAIL -eq 0 ]] || { echo "==> release assets TOO LARGE to attach" >&2; exit 1; }
 
 # --- digests -----------------------------------------------------------------------
 ( cd "$DIR" && sha256sum -c --quiet SHA256SUMS >/dev/null 2>&1 ) || bad "SHA256SUMS does not verify against the files in $DIR"

@@ -2456,6 +2456,46 @@ printf '# @PLUGIN_SHA256@\n' >> "$SANDBOX/assets/install.sh"
 verify_assets
 assert_eq "a surviving placeholder is refused" "$RC" "1"
 assert_contains "naming it" "$OUT" "install.sh still contains an unfilled placeholder"
+
+# GitHub refuses a release asset of 2 GiB or more, after the small files have already
+# been uploaded (v0.3.1). The 2 MiB fixture ISO stands in for an oversized file.
+new_sandbox; make_release_assets "$SANDBOX/assets"
+verify_assets --max-asset-bytes 1048576
+assert_eq "a file over the release asset limit is refused before upload" "$RC" "1"
+assert_contains "naming the file and its size" "$OUT" "rootforge-os-amd64.hybrid.iso is 2097152 bytes, over the 1048576-byte release asset limit"
+assert_contains "and saying the set is too large to attach" "$OUT" "TOO LARGE to attach"
+
+new_sandbox; make_release_assets "$SANDBOX/assets"
+verify_assets --max-asset-bytes 2097152
+assert_eq "a file exactly at the limit is allowed" "$RC" "0"
+
+new_sandbox; make_release_assets "$SANDBOX/assets"
+verify_assets --max-asset-bytes 2GiB
+assert_eq "a --max-asset-bytes that is not a number is a usage error" "$RC" "2"
+drop_sandbox
+
+section "tests/check-release-tag.sh — a tag must name the APK's version"
+
+TAG_CHECK="$REPO_ROOT/tests/check-release-tag.sh"
+new_sandbox
+printf '    defaultConfig {\n        versionCode = 3\n        versionName = "0.3.2"\n    }\n' > "$SANDBOX/build.gradle.kts"
+run_script bash "$TAG_CHECK" v0.3.2 "$SANDBOX/build.gradle.kts"
+assert_eq "a tag equal to v + versionName passes" "$RC" "0"
+run_script bash "$TAG_CHECK" v0.3.1 "$SANDBOX/build.gradle.kts"
+assert_eq "a tag for another version is refused (v0.3.1 shipped a 0.3.0 APK)" "$RC" "1"
+assert_contains "naming both" "$OUT" "tag v0.3.1 does not match versionName '0.3.2'"
+run_script bash "$TAG_CHECK" 0.3.2 "$SANDBOX/build.gradle.kts"
+assert_eq "a tag without the v prefix is refused" "$RC" "1"
+printf '        versionName = "0.3.2"\n        versionName = "0.4.0"\n' > "$SANDBOX/two.gradle.kts"
+run_script bash "$TAG_CHECK" v0.3.2 "$SANDBOX/two.gradle.kts"
+assert_eq "two versionName lines are refused rather than guessed" "$RC" "1"
+printf 'android {}\n' > "$SANDBOX/none.gradle.kts"
+run_script bash "$TAG_CHECK" v0.3.2 "$SANDBOX/none.gradle.kts"
+assert_eq "no versionName is refused" "$RC" "1"
+run_script bash "$TAG_CHECK"
+assert_eq "no tag is a usage error" "$RC" "2"
+run_script bash "$TAG_CHECK" "v$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' "$REPO_ROOT/android-app/app/build.gradle.kts")"
+assert_eq "the repository's own versionName reads as one value" "$RC" "0"
 drop_sandbox
 
 section "Makefile and auto/build — a failed build is a failed build"
