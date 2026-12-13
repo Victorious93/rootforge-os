@@ -46,8 +46,20 @@ permissions:
   contents: write
 
 jobs:
+  version:
+    # A v* tag must name the APK's version. v0.3.1 was tagged while versionName was
+    # still 0.3.0 / versionCode 2, so its APK could not be told apart from v0.3.0's.
+    # Runs before anything is built or attached; manual runs have no tag to check.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches versionName
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: bash tests/check-release-tag.sh "$GITHUB_REF_NAME"
+
   checks:
     # The same workflow PRs run, on the commit being released.
+    needs: version
     uses: ./.github/workflows/lint.yml
 
   build-iso:
@@ -281,6 +293,9 @@ jobs:
           cat rootforge-os-amd64.hybrid.iso.sha256 >> SHA256SUMS
 
       - name: Verify the release assets
+        # Also refuses any file of 2 GiB or more before the upload starts: GitHub
+        # rejects such an asset after the small files are already attached, which is
+        # how v0.3.1 was published with an installer and no rootfs or ISO.
         run: tests/verify-release-assets.sh release-assets --tag "$GITHUB_REF_NAME"
 
       - name: Create draft release
