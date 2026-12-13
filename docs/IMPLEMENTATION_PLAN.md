@@ -25,7 +25,7 @@ named) · **Not started**.
 | Termux install/launcher/generator/bootstrap | Awaiting integration validation | Tests with stubs; no phone, no `proot-distro` run, no published release |
 | Makefile / `auto/build` failure handling | Done (with stubbed `lb`) | Real `lb build` not run: **blocked** — no loop device in the authoring environment |
 | `release.yml` gating, metadata generation, asset verifier | Awaiting integration validation | Verifier and generator tested locally; workflow not run on GitHub |
-| Build-time download pinning | Partly done | Pins restored for 0040/0050/0060/0062/0085/0095, NodeSource key, Claude Code, `repo`; checked statically only. **Ollama installer (0020) unpinned** — deferred: release digests unreachable from the authoring environment (GitHub returned 403 for repos outside the session scope) |
+| Build-time download pinning | Partly done | Pins restored for 0040/0050/0060/0062/0085/0095, NodeSource key, Claude Code, `repo`; checked statically only. Ollama is no longer fetched at build time (hook 0020 removed 2026-12-13; opt-in `setup_ai_tools.sh ollama`, unpinned) |
 | UEFI / Secure Boot for the live ISO | **Deferred** (documented unsupported) | `auto/config` uses isolinux; a GRUB image path would need VM testing under OVMF |
 | ISO boots; installer installs; first boot completes | **Blocked** | Needs a host with loop devices and a VM |
 | Real-device flashing/backup/restore | **Blocked** | Needs hardware and an owner's consent to flash it |
@@ -83,7 +83,9 @@ Done: Termux install generated per release; chroot install requires a digest; ar
 SDK bootstrap; ISO checksum and `make flash` verification.
 
 Next:
-1. Pin or replace Ollama's installer (hook 0020) with a versioned release asset plus digest.
+1. ~~Pin or replace Ollama's installer (hook 0020)~~ Removed from the build on 2026-12-13
+   (its ~1.7 GB bundle broke the 2 GiB release-asset limit). The opt-in
+   `setup_ai_tools.sh ollama` still runs Ollama's unpinned installer.
 2. Sign releases (`SHA256SUMS` signature) — currently nothing is signed.
 3. Decide how the tools are installed on a non-ISO Debian/Ubuntu host (`.deb`? wheel?);
    today it is copy-from-checkout.

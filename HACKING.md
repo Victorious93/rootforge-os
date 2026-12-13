@@ -38,7 +38,8 @@ rootforge-os/
     │   │                for the live-session user — see that unit's own header
     │   │                for why this isn't a plain build-time usermod)
     │   ├── 0010-*       NodeSource LTS repo + Node.js
-    │   ├── 0020-*       Ollama binary + service
+    │   ├── (0020)       removed 2026-12-13: Ollama is opt-in
+    │   │                (setup_ai_tools.sh ollama), see BUILD.md
     │   ├── 0030-*       Claude Code CLI
     │   ├── 0040-*       rpi-imager .deb
     │   ├── 0045-*       rsvg compat shim (rsvg-convert, for lb_binary_syslinux)
@@ -59,8 +60,8 @@ rootforge-os/
     │   The hooks that fetch external content at build time pin a version
     │   or commit and verify a SHA-256 (0040, 0050, 0060, 0062, 0085, 0095,
     │   and 0061 for the repo launcher) or, for 0010 and 0030, a signing-key
-    │   fingerprint set and an npm integrity value. 0020 (Ollama's installer)
-    │   is the known unpinned exception. Hooks 0040, 0050, 0060, 0062, 0085 and 0095 record each downloaded artifact's
+    │   fingerprint set and an npm integrity value. Ollama's installer is no
+    │   longer run at build time (opt-in after install, unpinned). Hooks 0040, 0050, 0060, 0062, 0085 and 0095 record each downloaded artifact's
     │   SHA-256 to /usr/local/share/rootforge/build-manifest/checksums.txt,
     │   verifying against GitHub's published release-asset digest where
     │   one exists (failing the build hard on a mismatch) and simply
@@ -304,8 +305,12 @@ Only add a module config here if you need to deviate from the Debian defaults.
 
 ## Desktop / first-boot split
 
-**In squashfs (build-time):** stable binaries under ~100 MB — Node.js, Ollama, 
+**In squashfs (build-time):** stable binaries under ~100 MB — Node.js,
 Claude Code, magiskboot, repo, payload-dumper-go, eza, starship, avbtool.
+
+**Opt-in after install:** Ollama (`setup_ai_tools.sh ollama`). Its Linux bundle is
+about 1.7 GB, mostly GPU libraries; baked in, it pushed the ISO and every Termux
+rootfs over GitHub's 2 GiB release-asset limit (v0.3.1).
 
 **First boot (`rootforge-firstboot.service`):** large/version-churny downloads —
 Android SDK, NDK, emulator system images (~2–5 GB total). Requires network. It

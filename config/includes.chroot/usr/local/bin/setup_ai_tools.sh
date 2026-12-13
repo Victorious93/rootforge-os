@@ -16,6 +16,10 @@
 #   setup_ai_tools.sh add <provider> [--key KEY] [--env-var NAME] [--no-verify]
 #   setup_ai_tools.sh remove <provider>
 #   setup_ai_tools.sh list
+#   setup_ai_tools.sh ollama
+#     (opt-in: install Ollama. It is not in the ISO or the Termux rootfs: its
+#      Linux bundle is about 1.7 GB, mostly GPU libraries, which pushed every
+#      image over GitHub's 2 GiB release-asset limit. Not pinned.)
 #   setup_ai_tools.sh setup [--non-interactive --anthropic-key KEY --xai-key KEY]
 #     (legacy full flow: Anthropic + xAI keys, Ollama service, AMD GPU/ROCm
 #      tuning, Claude Code CLI check, optional Hermes pull. Also runs with
@@ -57,7 +61,7 @@ declare -A PROVIDER_ENV=(
 )
 
 usage() {
-  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -345,8 +349,7 @@ cmd_setup() {
       sudo systemctl enable --now ollama 2>>"$LOG_FILE" || log "Could not start the ollama service — start it manually: sudo systemctl start ollama"
     fi
   else
-    log "ollama binary not found — expected it baked into the ISO. Install manually:"
-    log "  curl -fsSL https://ollama.com/install.sh | sh"
+    log "Ollama is not installed (it is opt-in). Install it with: setup_ai_tools.sh ollama"
   fi
 
   # ---- 3. AMD GPU / ROCm detection for Ollama acceleration ----------------
@@ -436,17 +439,52 @@ cmd_setup() {
   log "cohere, openrouter, deepseek, groq, huggingface, or any custom name via --env-var."
 }
 
+# Opt-in Ollama install. Same steps the old build hook (0020-ollama) took: fetch
+# the installer to a file, refuse a failed or empty download, run it, and check
+# that an `ollama` binary is on PATH afterwards. `curl ... | sh` would hide a
+# failed download (sh fed an empty stdin exits 0).
+OLLAMA_INSTALLER_URL="https://ollama.com/install.sh"
+cmd_ollama() {
+  [[ $# -eq 0 ]] || die "ollama takes no arguments"
+  if command -v ollama >/dev/null 2>&1; then
+    log "Ollama is already installed: $(ollama --version 2>/dev/null | head -n 1)"
+    return 0
+  fi
+  command -v zstd >/dev/null 2>&1 || die "Ollama's installer needs the zstd command: sudo apt-get install zstd"
+  log "Installing Ollama. The Linux download is about 1.7 GB (it includes GPU"
+  log "libraries); Wi-Fi recommended. [Not pinned] the installer fetches whatever"
+  log "Ollama publishes today."
+  local installer
+  installer="$(mktemp)"
+  if ! curl -fsSL -o "$installer" "$OLLAMA_INSTALLER_URL" 2>>"$LOG_FILE"; then
+    rm -f "$installer"
+    die "could not download the Ollama installer from $OLLAMA_INSTALLER_URL"
+  fi
+  if [[ ! -s "$installer" ]]; then
+    rm -f "$installer"
+    die "the Ollama installer downloaded empty"
+  fi
+  local rc=0
+  sh "$installer" || rc=$?
+  rm -f "$installer"
+  [[ $rc -eq 0 ]] || die "the Ollama installer failed (exit $rc)"
+  command -v ollama >/dev/null 2>&1 || die "the Ollama installer ran but left no 'ollama' binary on PATH"
+  log "Ollama installed: $(ollama --version 2>/dev/null | head -n 1)"
+  log "Models are not downloaded. Pull one when you want it, e.g.: ollama pull <model>"
+}
+
 CMD="${1:-}"
 case "$CMD" in
   add)    shift; cmd_add "$@" ;;
   remove) shift; cmd_remove "$@" ;;
   list)   shift; cmd_list "$@" ;;
   setup)  shift; cmd_setup "$@" ;;
+  ollama) shift; cmd_ollama "$@" ;;
   -h|--help) usage 0 ;;
   # No subcommand, or legacy flags straight from the command line — run the
   # full interactive/non-interactive setup flow, same as always.
   ""|--non-interactive|--anthropic-key|--xai-key) cmd_setup "$@" ;;
-  *) die "Unknown command: $CMD (expected add|remove|list|setup)" ;;
+  *) die "Unknown command: $CMD (expected add|remove|list|setup|ollama)" ;;
 esac
 
 # Victorious Framework
