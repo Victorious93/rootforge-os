@@ -200,7 +200,13 @@ jobs:
 
   build-termux-rootfs:
     needs: checks
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest became Ubuntu 26.04 (runner image ubuntu26/20261129),
+    # where qemu-user-static is only a virtual package ("has no installation
+    # candidate"), so every rootfs job failed at apt before building anything
+    # (run 49134164243). v0.3.1's rootfs built on 24.04, and build-rootfs.sh
+    # copies /usr/bin/qemu-*-static into the chroot, which 26.04's packages
+    # [Likely] no longer ship under that name.
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
