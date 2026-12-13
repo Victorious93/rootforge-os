@@ -63,7 +63,7 @@ The Android app follows the same fail-closed rules in `FlashPlanner` and `Bridge
 
 | Sev | Issue |
 |---|---|
-| High | `config/hooks/0020-ollama.hook.chroot` downloads and runs `https://ollama.com/install.sh` with no pin. Same class of bug as the 2026-10 merge that restored hooks which defined SHA-256 pins and never compared them. |
+| ~~High~~ | ~~`config/hooks/0020-ollama.hook.chroot` downloads and runs `https://ollama.com/install.sh` with no pin.~~ Hook removed 2026-12-13; the opt-in `setup_ai_tools.sh ollama` still runs that installer unpinned, only when the owner asks. |
 | High | `join_headscale.sh` still `curl \| sh` from tailscale.com. |
 | Med | Several hooks treat a failed fetch as non-fatal (`exit 0`). |
 | Med | Live udev `MODE=0666` on Android USB nodes — any local user on the live session can talk to a plugged-in phone. Intentional for a lab ISO; wrong if it survived install (Calamares removes the live sudoers; udev rules are a different file). |

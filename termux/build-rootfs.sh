@@ -11,7 +11,7 @@
 #
 # Reuses the same build-time hooks as the full ISO
 # (config/hooks/*.hook.chroot) for the tools that work identically
-# under PRoot (Node/Claude Code, Ollama, magiskboot, repo, avbtool, Zygisk
+# under PRoot (Node/Claude Code, magiskboot, repo, avbtool, Zygisk
 # headers, ccache — the arch-hardcoded ones were fixed to be arch-aware
 # specifically so this script can reuse them unmodified) plus a pruned
 # package list (termux/package-lists/rootforge-proot.list.chroot) that
@@ -172,7 +172,10 @@ fi
 
 log "Stage 3: running build-time hooks shared with the full ISO"
 mkdir -p "$ROOTFS/hooks"
-SHARED_HOOKS="0010-nodesource 0020-ollama 0030-claude-code 0050-starship-eza
+# Ollama is not baked in: its ~1.7 GB bundle (mostly GPU libraries a phone
+# cannot use) pushed every rootfs over GitHub's 2 GiB release-asset limit
+# (v0.3.1). It is an opt-in install: setup_ai_tools.sh ollama.
+SHARED_HOOKS="0010-nodesource 0030-claude-code 0050-starship-eza
 0060-magiskboot 0061-repo-tool 0062-payload-dumper
 0070-workspace-skel 0085-avbtool 0095-zygisk-headers 0098-ccache-config"
 for h in $SHARED_HOOKS; do
