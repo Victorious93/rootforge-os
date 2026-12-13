@@ -7,6 +7,9 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### APK version 0.3.2 / versionCode 3 (2026-12-13)
+- `versionCode` 2 -> 3 and `versionName` `0.3.0` -> `0.3.2`. The published v0.3.1 tag shipped an APK still named 0.3.0 with versionCode 2 (the same as v0.3.0); 0.3.1 is skipped so the next tag cannot be mistaken for that release. `tests/check-release-tag.sh` now accepts only `v0.3.2`. Version tripwires in `tests/test_launcher_icons.py` / `tests/test_manual.py` updated. No tag or release is created by this change.
+
 ### Ollama is opt-in, not baked into the ISO or the Termux rootfs (2026-12-13)
 - **Why.** [Certain] Ollama's Linux bundle is 1,681,162,041 bytes (amd64) and 1,739,627,593 bytes (arm64), compressed, as served on 2026-12-13, and hook 0020 installed it into the ISO and all four rootfs tarballs. v0.3.1's ISO (artifact 3.44 GB) and tarballs (2.30 to 2.32 GB) were all over GitHub's 2 GiB release-asset limit, so none could be published. [Likely] most of the bundle is GPU libraries, which a phone cannot use.
 - **Change.** `config/hooks/0020-ollama.hook.chroot` is removed and `termux/build-rootfs.sh` no longer runs it. New `setup_ai_tools.sh ollama` installs Ollama when the owner asks: it downloads the installer to a file, refuses a failed or empty download or a failing installer, and checks an `ollama` binary is on PATH (the old hook's steps). Still unpinned. `zstd` stays in both package lists because that installer needs it. `rootforge doctor` already reported a missing Ollama as optional and pointed at `setup_ai_tools.sh`.
