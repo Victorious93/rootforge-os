@@ -86,10 +86,10 @@ gradle
 # listed for clarity, same convention as rootforge-ai.list.chroot
 npm
 
-# zstd: hard dependency of 0020-ollama.hook.chroot's install.sh (it shells
-# out to the CLI tool, not just the library) — confirmed by a real build
-# failure ("ERROR: This version requires zstd for extraction") the first
-# time this shared hook actually got to run under this rootfs
+# zstd: hard dependency of Ollama's install.sh (it shells out to the CLI
+# tool, not just the library) — confirmed by a real build failure ("ERROR:
+# This version requires zstd for extraction"). Ollama is now an opt-in
+# install (setup_ai_tools.sh ollama); zstd stays because that installer needs it.
 zstd
 
 # Locale / privilege helper

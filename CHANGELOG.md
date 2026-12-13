@@ -7,6 +7,12 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Ollama is opt-in, not baked into the ISO or the Termux rootfs (2026-12-13)
+- **Why.** [Certain] Ollama's Linux bundle is 1,681,162,041 bytes (amd64) and 1,739,627,593 bytes (arm64), compressed, as served on 2026-12-13, and hook 0020 installed it into the ISO and all four rootfs tarballs. v0.3.1's ISO (artifact 3.44 GB) and tarballs (2.30 to 2.32 GB) were all over GitHub's 2 GiB release-asset limit, so none could be published. [Likely] most of the bundle is GPU libraries, which a phone cannot use.
+- **Change.** `config/hooks/0020-ollama.hook.chroot` is removed and `termux/build-rootfs.sh` no longer runs it. New `setup_ai_tools.sh ollama` installs Ollama when the owner asks: it downloads the installer to a file, refuses a failed or empty download or a failing installer, and checks an `ollama` binary is on PATH (the old hook's steps). Still unpinned. `zstd` stays in both package lists because that installer needs it. `rootforge doctor` already reported a missing Ollama as optional and pointed at `setup_ai_tools.sh`.
+- **Not measured.** The new image sizes are estimates until CI builds them: [Guessing] each rootfs about 0.6 to 0.9 GB, the ISO about 1.8 GB (close to the limit).
+- Tests: `bash tests/run-tests.sh shell` **1076/0**; 20 new checks (no hook installs Ollama, the rootfs names only hooks that exist, and the opt-in install's success and five failure paths with a stub `curl` and installer).
+
 ### Bug sweep 2026-10-30
 Each item was reproduced first, and its regression test was run against the old code and failed before the fix. #98's recovery serial pin, fleet-theme per-key parse, EDL Sahara re-pin and `parseRoot` exit-code are already on `main` and were not re-opened.
 - **Desktop Devices hid a udev-blocked phone.** `HostDevices.parseAdb` only accepted one-token states, so `SERIAL no permissions …` and `authorizing` / `connecting` were dropped. The phone now appears with `hasPermission=false`, matching the CLI.

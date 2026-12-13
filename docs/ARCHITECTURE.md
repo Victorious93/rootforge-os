@@ -193,7 +193,8 @@ that Calamares expands `${USER}` in `shellprocess` as documented upstream, that
   `rootforge-os-amd64.hybrid.iso` → `make checksum`. `auto/build` removes stale outputs
   first and propagates `lb`'s exit status; `make` no longer masks it.
 - Hooks (`config/hooks/*.hook.chroot`, flat directory, POSIX sh, `set -e`) pin and verify
-  what they download — except Ollama's installer (hook 0020), which is unpinned. A static
+  what they download. Ollama is no longer installed at build time (hook 0020 removed
+  2026-12-13; opt-in via `setup_ai_tools.sh ollama`, still unpinned). A static
   check (`tests/check-hooks.sh`) rejects unused pins, "latest" resolution beside a pin,
   `curl | sh`, `curl` without `-f`, and unpinned `npm install -g`.
 - `release.yml` (tag `v*`): `checks` (the lint workflow, same commit) → in parallel,
