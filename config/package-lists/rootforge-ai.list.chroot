@@ -4,7 +4,9 @@
 # Packages baked into the squashfs at build time (README section 15).
 # Node.js comes from the NodeSource LTS repo (hook: 0010-nodesource.hook.chroot)
 # not Debian's older packaged version — Claude Code requires a current Node.
-# Ollama binary is installed via its own hook (0020-ollama.hook.chroot).
+# Ollama is NOT baked in (it was hook 0020 until 2026-12-13): its ~1.7 GB
+# bundle pushed the ISO over GitHub's 2 GiB release-asset limit. Opt-in
+# install: setup_ai_tools.sh ollama. zstd stays because that installer needs it.
 # Claude Code CLI is installed via npm hook (0030-claude-code.hook.chroot).
 #
 # API keys and model weight pulls are NOT here — see scripts/setup_ai_tools.sh.
@@ -15,7 +17,7 @@
 # part of Debian's minimal/required package set and wasn't listed anywhere
 # in this repo. Confirmed via a real build: ollama.com/install.sh hard-
 # fails with "ERROR: This version requires zstd for extraction" the moment
-# 0020-ollama actually got to run for the first time post-hook-discovery-fix.
+# the old 0020-ollama hook actually got to run for the first time.
 
 # npm is pulled in as a NodeSource dependency; listed for clarity
 npm

@@ -1264,6 +1264,91 @@ assert_eq "--key without a value is rejected" "$RC" "1"
 assert_contains "--key without a value explains itself" "$OUT" "needs a value"
 drop_sandbox
 
+section "Ollama is opt-in, not baked into the ISO or the rootfs"
+
+# v0.3.1: Ollama's ~1.7 GB bundle pushed the ISO and every rootfs over GitHub's
+# 2 GiB release-asset limit. No build hook may install it any more.
+OLLAMA_HOOKS="$(grep -lE 'ollama\.com|install ollama|Installing Ollama' "$REPO_ROOT"/config/hooks/*.hook.chroot 2>/dev/null || true)"
+assert_eq "no ISO build hook installs Ollama" "$OLLAMA_HOOKS" ""
+ROOTFS_HOOKS="$(sed -n '/^SHARED_HOOKS="/,/"$/p' "$REPO_ROOT/termux/build-rootfs.sh" | tr -d '"' | sed 's/^SHARED_HOOKS=//' | tr -s ' \n' '\n' | grep -v '^$')"
+assert_not_contains "the Termux rootfs does not run an Ollama hook" "$ROOTFS_HOOKS" "ollama"
+MISSING_HOOKS=""
+for h in $ROOTFS_HOOKS; do
+  [ -f "$REPO_ROOT/config/hooks/$h.hook.chroot" ] || MISSING_HOOKS="$MISSING_HOOKS $h"
+done
+assert_eq "every hook the rootfs build names exists" "$MISSING_HOOKS" ""
+
+# make_ollama_stubs <installer-body> — a curl that serves <installer-body> as the
+# installer (or fails / serves nothing), and a zstd, so no network is touched.
+# @OLLINST@ in <installer-body> becomes a directory that is on PATH.
+make_ollama_stubs() {
+  mkdir -p "$SANDBOX/ollbin" "$SANDBOX/ollinst"
+  printf '%s\n' "$1" | sed "s|@OLLINST@|$SANDBOX/ollinst|g" > "$SANDBOX/installer-body"
+  cat > "$SANDBOX/ollbin/curl" <<EOS
+#!/usr/bin/env bash
+echo "curl \$*" >> "$SANDBOX/curl.log"
+case "\${RF_FAKE_CURL:-ok}" in
+  fail) echo "curl: (6) Could not resolve host" >&2; exit 6 ;;
+  empty) out=""; while [ \$# -gt 0 ]; do [ "\$1" = -o ] && out="\$2"; shift; done; : > "\$out" ;;
+  *) out=""; while [ \$# -gt 0 ]; do [ "\$1" = -o ] && out="\$2"; shift; done; cp "$SANDBOX/installer-body" "\$out" ;;
+esac
+EOS
+  printf '#!/bin/sh\nexit 0\n' > "$SANDBOX/ollbin/zstd"
+  chmod +x "$SANDBOX/ollbin/curl" "$SANDBOX/ollbin/zstd"
+  export PATH="$SANDBOX/ollbin:$SANDBOX/ollinst:$STUB_DIR:$ORIGINAL_PATH"
+}
+# The fake installer drops an `ollama` that answers --version, as the real one does.
+GOOD_INSTALLER='printf "#!/bin/sh\necho \"ollama version is 0.0-test\"\n" > "@OLLINST@/ollama"; chmod +x "@OLLINST@/ollama"'
+
+new_sandbox; make_ollama_stubs "$GOOD_INSTALLER"
+run_script bash "$BIN_DIR/setup_ai_tools.sh" ollama
+assert_eq "setup_ai_tools.sh ollama installs it on request" "$RC" "0"
+assert_contains "and reports the version it got" "$OUT" "Ollama installed: ollama version is 0.0-test"
+assert_contains "the installer was fetched to a file, not piped to sh" "$(cat "$SANDBOX/curl.log")" "-o "
+assert_contains "it warns about the download size first" "$OUT" "about 1.7 GB"
+export PATH="$STUB_DIR:$ORIGINAL_PATH"
+drop_sandbox
+
+new_sandbox; make_ollama_stubs "$GOOD_INSTALLER"
+RF_FAKE_CURL=fail run_script bash "$BIN_DIR/setup_ai_tools.sh" ollama
+assert_eq "a failed download is a failure" "$RC" "1"
+assert_contains "saying so" "$OUT" "could not download the Ollama installer"
+assert_eq "nothing was installed" "$([ -e "$SANDBOX/ollinst/ollama" ] && echo installed || echo absent)" "absent"
+export PATH="$STUB_DIR:$ORIGINAL_PATH"
+drop_sandbox
+
+new_sandbox; make_ollama_stubs "$GOOD_INSTALLER"
+RF_FAKE_CURL=empty run_script bash "$BIN_DIR/setup_ai_tools.sh" ollama
+assert_eq "an empty download is a failure (sh would exit 0 on it)" "$RC" "1"
+assert_contains "saying so" "$OUT" "downloaded empty"
+export PATH="$STUB_DIR:$ORIGINAL_PATH"
+drop_sandbox
+
+new_sandbox; make_ollama_stubs "true"
+run_script bash "$BIN_DIR/setup_ai_tools.sh" ollama
+assert_eq "an installer that leaves no ollama binary is a failure" "$RC" "1"
+assert_contains "saying so" "$OUT" "left no 'ollama' binary"
+export PATH="$STUB_DIR:$ORIGINAL_PATH"
+drop_sandbox
+
+new_sandbox; make_ollama_stubs "exit 3"
+run_script bash "$BIN_DIR/setup_ai_tools.sh" ollama
+assert_eq "a failing installer is a failure" "$RC" "1"
+assert_contains "with its exit code" "$OUT" "the Ollama installer failed (exit 3)"
+export PATH="$STUB_DIR:$ORIGINAL_PATH"
+drop_sandbox
+
+new_sandbox; make_ollama_stubs "$GOOD_INSTALLER"
+printf '#!/bin/sh\necho "ollama version is 9.9-present"\n' > "$SANDBOX/ollinst/ollama"; chmod +x "$SANDBOX/ollinst/ollama"
+run_script bash "$BIN_DIR/setup_ai_tools.sh" ollama
+assert_eq "an existing install is left alone" "$RC" "0"
+assert_contains "and named" "$OUT" "already installed: ollama version is 9.9-present"
+assert_eq "without downloading anything" "$([ -s "$SANDBOX/curl.log" ] && echo downloaded || echo none)" "none"
+run_script bash "$BIN_DIR/setup_ai_tools.sh" ollama extra
+assert_eq "ollama takes no arguments" "$RC" "1"
+export PATH="$STUB_DIR:$ORIGINAL_PATH"
+drop_sandbox
+
 section "setup_rooted_avd.sh — profile handling"
 
 new_sandbox

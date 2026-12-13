@@ -36,7 +36,7 @@ cd rootforge-os
 sudo auto/build
 ```
 
-The ISO lands as `rootforge-os-amd64.hybrid.iso` in the project root. Build time is 20–60 minutes depending on network speed (hooks fetch NodeSource, Ollama, Claude Code, magiskboot, eza, starship, repo, and payload-dumper-go at build time; see the table below for what is pinned and verified).
+The ISO lands as `rootforge-os-amd64.hybrid.iso` in the project root. Build time is 20–60 minutes depending on network speed (hooks fetch NodeSource, Claude Code, magiskboot, eza, starship, repo, and payload-dumper-go at build time; see the table below for what is pinned and verified).
 
 `auto/build` writes a timestamped log alongside the ISO. Use `sudo make build` instead of `sudo auto/build` directly and it also writes `rootforge-os-amd64.hybrid.iso.sha256` (or run `make checksum` afterward) — `make flash` verifies against that checksum automatically if it's present.
 
@@ -65,7 +65,7 @@ First-boot provisioning runs via `rootforge-firstboot.service` on the installed 
 |---|---|---|
 | Node.js 22 | NodeSource repo (hook 0010) | Signing-key fingerprints pinned; package version floats within 22.x. Node 20 is end of life and the pinned Claude Code requires >=22 |
 | Claude Code CLI | `npm install -g` (hook 0030) | Version `2.1.292` pinned and registry integrity checked; its native per-platform dependency is not separately pinned |
-| Ollama binary + service | Official installer script (hook 0020) | **Not pinned.** Downloaded to a file, checked non-empty, then run as root; the installer fetches whatever Ollama serves that day. Deferred: pinning needs the release digests, which could not be fetched here |
+| Ollama | **Not in the image** (hook 0020 removed 2026-12-13). Opt-in after install: `setup_ai_tools.sh ollama` | **Not pinned.** Its ~1.7 GB bundle pushed the ISO and every rootfs over GitHub's 2 GiB release-asset limit. The opt-in command downloads the installer to a file, checks it is non-empty, runs it, and checks an `ollama` binary is on PATH. |
 | magiskboot | Extracted from Magisk release APK (hook 0060) | Version + SHA-256 pinned |
 | Google repo tool | git-repo tag `v2.65` (hook 0061) | SHA-256 pinned; launcher version checked |
 | payload-dumper-go | GitHub release binary (hook 0062) | Version + SHA-256 pinned |

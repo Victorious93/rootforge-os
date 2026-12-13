@@ -28,6 +28,7 @@ cat > /etc/motd <<'EOF'
                                      without /dev/kvm — see caveats below)
     setup_terminal.sh               configure starship prompt + tmux layout
     setup_ai_tools.sh add <provider> add an AI API key (Claude, OpenAI, Grok, ...)
+    setup_ai_tools.sh ollama        install Ollama (opt-in, ~1.7 GB download)
 
   Works here: module dev/build/lint, magiskboot/avbtool/mkbootimg patch
   flows, ADB (adb connect over Wi-Fi, or termux-usb for direct USB), OTA/

@@ -54,10 +54,10 @@ access to the operator's account:
   pipes `FLASH <serial>` to it will pass.
 - **Privilege is not managed by the CLI.** It runs with the invoking user's privileges;
   `make build/flash/clean` check for root, the CLI does not drop it.
-- **Ollama's installer (hook 0020) is not pinned.** It is downloaded to a file, checked
-  non-empty and run as root at build time; what it installs is whatever Ollama serves that
-  day. Pinning needs the release digests, which could not be fetched in the session that
-  wrote this.
+- **Ollama's installer is not pinned.** It no longer runs at build time (hook 0020 was
+  removed on 2026-12-13); `setup_ai_tools.sh ollama` runs it only when the owner asks,
+  after downloading it to a file and checking it is non-empty. What it installs is
+  whatever Ollama serves that day.
 - **Claude Code's native per-platform dependency (npm optional dependency) is not
   separately pinned**; the main package's integrity is.
 - **NodeSource key fingerprints were captured by trust-on-first-use** (2026-10-07) and not
