@@ -77,11 +77,14 @@ backups land there rather than in the real `~/rootforge`.
   success lines, no unpinned `npm install -g`, every `*SHA256` pin is compared somewhere, and
   a hook with a pinned digest must not resolve a "latest" release. It exists because a merge
   once left six hooks with pins that verified nothing.
-- `tests/verify-release-assets.sh <dir> [--tag vX.Y.Z]`: checks an assembled release
-  directory (expected and unexpected files, `SHA256SUMS`/sidecar digests, ISO 9660 signature
-  and size, tarball `build-info` vs. filename, metadata, no placeholders). `release.yml`
-  runs it before creating the draft release; `run-tests.sh` runs it against fixtures built by
+- `tests/verify-release-assets.sh <dir> [--tag vX.Y.Z] [--max-asset-bytes N]`: checks an
+  assembled release directory (expected and unexpected files, every file under GitHub's
+  2 GiB release-asset limit, `SHA256SUMS`/sidecar digests, ISO 9660 signature and size,
+  tarball `build-info` vs. filename, metadata, no placeholders). `release.yml` runs it before
+  uploading anything; `run-tests.sh` runs it against fixtures built by
   `termux/make-release-metadata.sh`.
+- `tests/check-release-tag.sh <tag> [build.gradle.kts]`: refuses a tag that is not
+  `v` + the app's `versionName`. `release.yml` runs it before any build on a `v*` tag.
 - The Makefile and `auto/build` are tested with a stubbed `lb`, `id` and `losetup` (and the
   `ID_U`/`AUTO_BUILD` Makefile variables); no real live-build run happens here.
 - `tests/test_toolkit_api.py` covers `docker/api/rootforge_api.py` with a fake runner (no

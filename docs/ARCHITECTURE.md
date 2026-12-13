@@ -196,14 +196,20 @@ that Calamares expands `${USER}` in `shellprocess` as documented upstream, that
   what they download — except Ollama's installer (hook 0020), which is unpinned. A static
   check (`tests/check-hooks.sh`) rejects unused pins, "latest" resolution beside a pin,
   `curl | sh`, `curl` without `-f`, and unpinned `npm install -g`.
-- `release.yml` (tag `v*`): `checks` (the lint workflow, same commit) → in parallel,
+- `release.yml` (tag `v*`): `version` (`tests/check-release-tag.sh`: the tag must be
+  `v` + `versionName`) → `checks` (the lint workflow, same commit) → in parallel,
   (1) debug APK → published release asset `rootforge-os-android-debug.apk`;
   (2) ISO build and four Termux rootfs builds → `termux/make-release-metadata.sh`
   generates `install.sh`, the proot-distro plugin, `rootforge-chroot.sh`,
   `release-metadata.json` and `SHA256SUMS` from the real tarballs →
-  `tests/verify-release-assets.sh` → **draft** ISO/rootfs assets. The APK job
-  does not wait for live-build. **[Unverified]** the ISO/rootfs half has not
-  run on GitHub since these changes. v0.2.0's APK was attached with
+  `tests/verify-release-assets.sh` (now also refuses any file of 2 GiB or more) →
+  upload. The APK job does not wait for live-build.
+  **[Certain] the ISO/rootfs assets are not kept in a draft in practice:** the APK job
+  publishes the tag's release first, and the later `draft: true` upload finds that
+  published release and adds to it (v0.3.1, run 41163131617). On v0.3.1 GitHub refused
+  the ISO and tarballs (`size must be less than 2147483648`) after `install.sh`, the
+  plugin, `release-metadata.json` and `SHA256SUMS` had landed, so the published installer
+  points at files the release does not have. v0.2.0's APK was attached with
   `gh release create` from the `android-apk.yml` artifact on `e1f84ea`.
 - The live ISO boots **BIOS only** (isolinux). UEFI and Secure Boot are unsupported.
 

@@ -102,6 +102,15 @@ Nothing is cryptographically signed (ISO, APK, modules). README previously said 
 - Scaffolded `update-binary` sources Magisk's `util_functions.sh` and calls `install_module`.
 - Desktop launcher test no longer depends on the host lacking `xfce4-session`.
 
+## Release v0.3.1 (checked 2026-12-13)
+
+- **[Certain]** Run 41163131617 (tag `v0.3.1` on `070bfdd`) built and verified the ISO and all four rootfs tarballs, then the upload failed: `size must be less than 2147483648`. Artifact sizes: ISO 3,439,649,571 bytes; tarballs 2,296,128,398 to 2,323,280,346 bytes (zip sizes of `.tar.xz` / `.iso`, so the files themselves are about the same). Every large file is over GitHub's 2 GiB per-asset limit.
+- **[Certain]** The release is published (the APK job published it first) and holds `install.sh`, the plugin, `rootforge-chroot.sh`, `release-metadata.json`, `SHA256SUMS` and the `.sha256` files, but no ISO and no tarball. Its plugin's `TARBALL_URL` is `releases/download/v0.3.1/rootforge-proot-<arch>.tar.xz`, which does not exist.
+- **[Certain]** The APK in v0.3.1 is `versionName` 0.3.0 / `versionCode` 2, the same as v0.3.0.
+- **Fixed on `fix/release-size-and-version-gate`:** the verifier refuses an oversized file before upload; `release.yml` refuses a tag that is not `v` + `versionName`.
+- **Open, needs the owner's decision (release format):** the files are still too large to publish. Options: (1) make each image smaller than 2 GiB (find what fills the 2.3 GB rootfs and the 3.4 GB ISO first); (2) split each file into parts under 2 GiB and reassemble and check the digest in `install.sh` [Likely] the proot-distro plugin's single `TARBALL_URL` cannot do this, so the plugin path would change; (3) host the large files outside GitHub Releases (a new dependency and cost). Also open: whether the ISO/rootfs half should really go to a draft, since the APK job publishes the tag's release before it.
+- **Open, owner's call (live release):** v0.3.1 is the latest release today, so an install that follows its `install.sh` fails at the tarball download [Likely, not run]. Removing the unusable install files from v0.3.1, or editing its notes, is a change to a published release and was not done.
+
 ## Bug sweep 2026-10-30 (on `main` `75fa4ca`)
 
 Read recent history, #98, and the files. Did not re-open #98's recovery serial pin, fleet-theme per-key parse, EDL Sahara re-pin, or `parseRoot` exit-code.
