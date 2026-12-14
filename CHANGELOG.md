@@ -7,6 +7,12 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### A tag push makes a draft release only (2026-12-13)
+- **Why.** [Certain] On v0.3.1, `attach-apk` created a *published* release for the tag, and the later `draft: true` ISO/rootfs upload added to that live release, so the half-failed upload was public at once.
+- **Change.** `release.yml` no longer publishes anything. The `release` job now waits for `build-apk` and uploads the ISO, the four rootfs tarballs, the install files and the debug APK to one draft. `attach-apk` only runs when the `release` job did not succeed, and also makes a draft. The owner publishes the draft by hand; that publish fires `fdroid-ping.yml`, so the in-workflow fleet-fdroid ping (which only matters for a published release) is removed from `attach-apk`.
+- **Sizes.** [Likely] Under the 2 GiB limit since #105: the test build (run 49134417207, Ollama removed) produced an ISO artifact of 1,714,734,763 bytes and rootfs artifacts of 763,408,745 to 794,999,034 bytes (zipped artifact sizes; the files inside are already compressed). `tests/verify-release-assets.sh` still refuses anything at or over 2 GiB before upload.
+- Tests: 4 new checks (they read every release step's draft setting, and a step with no draft setting counts as publishing) in `tests/run-tests.sh`.
+
 ### APK version 0.3.2 / versionCode 3 (2026-12-13)
 - `versionCode` 2 -> 3 and `versionName` `0.3.0` -> `0.3.2`. The published v0.3.1 tag shipped an APK still named 0.3.0 with versionCode 2 (the same as v0.3.0); 0.3.1 is skipped so the next tag cannot be mistaken for that release. `tests/check-release-tag.sh` now accepts only `v0.3.2`. Version tripwires in `tests/test_launcher_icons.py` / `tests/test_manual.py` updated. No tag or release is created by this change.
 
