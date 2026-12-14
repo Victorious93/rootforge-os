@@ -21,13 +21,13 @@
 </p>
 
 > **Status, plainly:** the code, scripts, tests and packaging are all in this repository, but
-> **none of it has been run end to end on real hardware.** The Debian ISO has never been built or
-> booted here (the build environment has no loop device), the Android and desktop apps have never been
-> run on a real phone/PC pair, and the one published release (v0.2.0) is a *debug* Android APK only,
-> with no ISO and no Termux rootfs. What exists is source code that compiles, plus automated tests
-> that use stand-ins (stubs) instead of real devices. Nothing is cryptographically signed except
-> debug APKs (see [Signing](#signing)). Details: [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md) and
-> [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
+> **none of it has been run end to end on real hardware.** The latest release,
+> [v0.3.2](https://github.com/Victorious93/rootforge-os/releases/tag/v0.3.2) (published 14 December 2026), was
+> built by CI. It carries a *debug* Android APK, a Debian live ISO (amd64), four Debian rootfs tarballs for
+> Termux (arm64 and amd64, proot and chroot) and the Termux install files. **Nobody has booted that ISO or
+> run those images or the apps on a real phone or PC pair.** The tests use stand-ins (stubs) instead of real
+> devices. Nothing is cryptographically signed except debug APKs (see [Signing](#signing)). Details:
+> [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md) and [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
 
 **Contents:**
 [What it is](#what-it-is) ·
@@ -55,7 +55,7 @@ through several front ends:
 
 | Front end | What it is | Where |
 |---|---|---|
-| **Termux CLI** | The same `rootforge` Python tool, run from a git clone inside Termux (a terminal app for Android). A full Debian-in-Termux rootfs is a separate, release-generated download that does not exist yet | [Install: CLI](#command-line-tool-from-a-git-clone-linux-or-termux), `termux/` |
+| **Termux CLI** | The same `rootforge` Python tool, run from a git clone inside Termux (a terminal app for Android). A full Debian-in-Termux rootfs is a separate download from the [v0.3.2 release](#debian-rootfs-for-termux-proot), never run on a phone yet | [Install: CLI](#command-line-tool-from-a-git-clone-linux-or-termux), `termux/` |
 | **Host-phone APK** | An Android app. One phone (the *host*) controls a second phone (the *target*) over a USB cable using Android's USB Host feature. Written in Kotlin; it contains its own ADB, fastboot and EDL code and does not bundle Google's `adb` binary | `android-app/app`, [docs/ANDROID_APP.md](docs/ANDROID_APP.md) |
 | **Linux / Windows desktop** | The same screens as the app, but talking to the `adb` and `fastboot` programs installed on your computer (and optionally `edl`) | `android-app/desktop`, [docs/DESKTOP.md](docs/DESKTOP.md) |
 | **Docker toolkit** | The `rootforge` CLI plus `adb`/`fastboot` and a small local web API | `docker/`, [docker/README.md](docker/README.md) |
@@ -206,12 +206,11 @@ Live ISO, Calamares installer and Termux screenshots will come after a real boot
 
 ### Android app (debug APK)
 
-**v0.2.0** is the first published GitHub Release. It carries a **debug** build of the host-phone app
-(package `ai.rootforge.os.debug`, version name `0.1.0-debug`). There is no release-signed APK.
+The latest release is **v0.3.2**. It carries a **debug** build of the host-phone app (package `ai.rootforge.os.debug`, version name `0.3.2-debug`, version code 3). There is no release-signed APK.
 
-- Release page: <https://github.com/Victorious93/rootforge-os/releases/tag/v0.2.0>
-- APK: <https://github.com/Victorious93/rootforge-os/releases/download/v0.2.0/rootforge-os-android-debug.apk>
-- SHA-256 of that file (the same digest GitHub reports for the asset, and the release also has a `.sha256` file): `faf743faba1b14aa5288f69883a0a1e2c284e43a77d7b32575ea3aaed8045e2f`. Compare with `sha256sum rootforge-os-android-debug.apk`.
+- Release page: <https://github.com/Victorious93/rootforge-os/releases/tag/v0.3.2>
+- APK: <https://github.com/Victorious93/rootforge-os/releases/download/v0.3.2/rootforge-os-android-debug.apk>
+- SHA-256 of that file (the digest GitHub records for the asset; the release also has a `.sha256` file and `SHA256SUMS`): `cb2346c8cc2480b5569817f53e91c1e1e03df9cfb61644085843aaa8be8bd991`. Compare with `sha256sum rootforge-os-android-debug.apk`.
 
 Install it on the **host** phone (the one that will control the other phone):
 
@@ -235,6 +234,24 @@ To use it:
 
 Destructive actions print a plan and require a typed phrase. To let droidcommand-AI control the app, see
 [Where it fits in the Victorious fleet](#where-it-fits-in-the-victorious-fleet).
+
+### Debian rootfs for Termux (proot)
+
+The v0.3.2 release has a pinned installer. Run it inside the Termux app (it installs `proot-distro`, checks the plugin's SHA-256, then installs the `rootforge` rootfs):
+
+```bash
+BASE=https://github.com/Victorious93/rootforge-os/releases/download/v0.3.2
+curl -fsSLO $BASE/install.sh
+curl -fsSLO $BASE/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS      # checks install.sh itself
+bash install.sh
+```
+
+The release also has `rootforge-chroot.sh` plus chroot rootfs tarballs for **rooted** phones. The rootfs files are large (about 0.7 GB each for arm64 and amd64). **Never run on a real phone**, and Ollama is no longer baked in (it is an opt-in install since v0.3.2).
+
+### Live ISO (amd64)
+
+`rootforge-os-amd64.hybrid.iso` (about 1.6 GB) and its `.sha256` are attached to the v0.3.2 release. Per [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md) it boots in BIOS mode only, and UEFI and Secure Boot are unsupported. **It has never been booted.**
 
 ### Command-line tool from a git clone (Linux or Termux)
 
@@ -355,7 +372,7 @@ sudo termux/build-rootfs.sh arm64 --flavor chroot --with-x11
 | `lint.yml` | PRs, pushes to `main` | shellcheck, YAML lint, package-list check, `tests/run-tests.sh`, Python checks |
 | `android-apk.yml` | PRs, pushes to `main`, `v*` tags | `:core:test :app:testDebugUnitTest :app:assembleDebug`, uploads the debug APK; builds a release APK only if signing secrets exist |
 | `toolkit.yml` | PRs, pushes to `main`, `v*` tags | Linux desktop (`.deb`, AppImage), Windows desktop (`.exe`, optional `.msi`), Docker image build |
-| `release.yml` | `v*` tags, manual | Builds a debug APK and attaches it (plus a `.sha256`) to a published release; ISO and Termux rootfs go to a *draft* after live-build and checksum verification. The `v0.2.0` run's `release` job failed on a file-permission bug that is fixed on `main`; the APK step has not yet run on a tag |
+| `release.yml` | `v*` tags, manual | First checks that the tag matches the app's `versionName`. Then builds the debug APK, the ISO and the rootfs tarballs and uploads everything to **one draft** release, so a half-failed upload is never public. The owner publishes the draft. Assets over GitHub's 2 GiB limit are refused |
 
 ## Signing
 
@@ -437,7 +454,7 @@ Makefile · BUILD.md · HACKING.md · AGENTS.md · CLAUDE.md
 | [docs/DESKTOP_MODE.md](docs/DESKTOP_MODE.md) | Host-phone Desktop mode via VictorSuite (X11 / RUN_COMMAND) |
 | [docs/DROIDCOMMAND_INTEGRATION.md](docs/DROIDCOMMAND_INTEGRATION.md) | Bridge protocol for droidcommand-AI (Messenger, JSON envelope, pairing) |
 | [tests/README.md](tests/README.md) | Test and release-verifier notes |
-| [CHANGELOG.md](CHANGELOG.md) | v0.2.0 and later notes |
+| [CHANGELOG.md](CHANGELOG.md) | Release notes, v0.2.0 and later |
 | [LICENSE](LICENSE) · [NOTICE](NOTICE) | GPL-3.0-or-later text; split-license and third-party notices |
 | [android-app/core/LICENSE](android-app/core/LICENSE) | Apache-2.0 text for shared Kotlin `:core` |
 | [docs/README-legacy.md](docs/README-legacy.md) | Archived long-form README |
