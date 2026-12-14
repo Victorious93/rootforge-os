@@ -8,8 +8,11 @@
 # from source. The ISO/rootfs release is left as a draft; a maintainer publishes
 # it after a sanity check.
 #
-# Independently of the ISO path, a debug host-phone APK is built and attached
-# to a published (non-draft) GitHub Release for the same tag. The APK artifact
+# Independently of the ISO path, a debug host-phone APK is built for the tag.
+# It goes into the same DRAFT release as the ISO and rootfs; if the ISO/rootfs
+# path fails, attach-apk still puts the APK into a draft for the tag. Nothing
+# in this workflow publishes: the owner publishes the draft by hand, which
+# also fires fdroid-ping.yml (a person's publish raises the 'release' event). The APK artifact
 # is not named rootforge-* so the ISO verifier never sees it. Desktop/Docker
 # stay on toolkit.yml (7-day CI artifacts). A release-signed APK is produced
 # only when ROOTFORGE_KEYSTORE_* secrets exist (android-apk.yml); this job
@@ -155,8 +158,12 @@ jobs:
           retention-days: 7
 
   attach-apk:
-    needs: build-apk
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Fallback only: when the full release job did not succeed, still put the
+    # APK into a draft release for the tag. Draft, never published: v0.3.1's
+    # attach-apk published the tag's release first, so the later "draft" ISO and
+    # rootfs upload landed on a live release (and failed half way).
+    needs: [build-apk, release]
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.build-apk.result == 'success' && needs.release.result != 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Download debug APK
@@ -173,10 +180,10 @@ jobs:
           mv "$src" rootforge-os-android-debug.apk
           sha256sum rootforge-os-android-debug.apk > rootforge-os-android-debug.apk.sha256
 
-      - name: Attach APK to a published release
+      - name: Attach APK to a draft release
         uses: softprops/action-gh-release@v2
         with:
-          draft: false
+          draft: true
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
@@ -184,31 +191,6 @@ jobs:
             apk-assets/rootforge-os-android-debug.apk.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      # Releases created with GITHUB_TOKEN do not fire 'release' events, so fdroid-ping.yml
-      # would not run for them; ping fleet-fdroid directly. Never fails the job.
-      - name: Notify fleet-fdroid
-        env:
-          FDROID_DISPATCH_TOKEN: ${{ secrets.FDROID_DISPATCH_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if [ -z "${FDROID_DISPATCH_TOKEN:-}" ]; then
-            echo "::notice::FDROID_DISPATCH_TOKEN is not set; skipping fleet-fdroid refresh."
-            exit 0
-          fi
-          payload="$(jq -nc --arg repo "$GITHUB_REPOSITORY" --arg tag "$TAG" \
-            '{event_type: "new-release", client_payload: {repo: $repo, tag: $tag}}')"
-          code="$(curl -sS -o /tmp/fdroid-resp -w '%{http_code}' -X POST \
-            -H "Authorization: Bearer ${FDROID_DISPATCH_TOKEN}" \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/Victorious93/fleet-fdroid/dispatches \
-            -d "$payload" || echo 000)"
-          if [ "$code" = "204" ]; then
-            echo "Sent new-release ($GITHUB_REPOSITORY $TAG) to Victorious93/fleet-fdroid."
-          else
-            echo "::warning::fleet-fdroid dispatch returned HTTP $code: $(cat /tmp/fdroid-resp 2>/dev/null)"
-          fi
 
   build-termux-rootfs:
     needs: checks
@@ -266,7 +248,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [build-iso, build-termux-rootfs]
+    # One job uploads everything (ISO, rootfs, install files, APK) to one draft,
+    # so two jobs never race to create the tag's release.
+    needs: [build-iso, build-termux-rootfs, build-apk]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -281,6 +265,24 @@ jobs:
           path: release-assets
           pattern: rootforge-*
           merge-multiple: true
+
+      - name: Download debug APK
+        # Kept out of release-assets/: verify-release-assets.sh checks the
+        # ISO/rootfs set only. Not named rootforge-*, so the pattern above skips it.
+        uses: actions/download-artifact@v4
+        with:
+          name: android-host-debug-apk
+          path: apk-assets
+
+      - name: APK stable name and checksum
+        run: |
+          set -euo pipefail
+          cd apk-assets
+          src="$(ls ./*.apk)"
+          mv "$src" rootforge-os-android-debug.apk
+          sha256sum rootforge-os-android-debug.apk > rootforge-os-android-debug.apk.sha256
+          size="$(stat -c %s rootforge-os-android-debug.apk)"
+          [ "$size" -lt 2147483647 ] || { echo "::error::APK is $size bytes"; exit 1; }
 
       - name: Generate install metadata from the real artifacts
         # Binds this tag, each architecture and flavor, the download URL and
@@ -310,6 +312,9 @@ jobs:
           draft: true
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: release-assets/*
+          files: |
+            release-assets/*
+            apk-assets/rootforge-os-android-debug.apk
+            apk-assets/rootforge-os-android-debug.apk.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

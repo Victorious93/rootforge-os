@@ -2498,6 +2498,20 @@ run_script bash "$TAG_CHECK" "v$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' "$RE
 assert_eq "the repository's own versionName reads as one value" "$RC" "0"
 drop_sandbox
 
+
+section ".github/workflows/release.yml — a tag push only makes a draft"
+
+# v0.3.1: attach-apk published the tag's release first, so the "draft" ISO/rootfs
+# upload landed on a live release and left it half uploaded. Nothing in release.yml
+# may publish; the owner publishes the draft by hand.
+REL_WF="$REPO_ROOT/.github/workflows/release.yml"
+REL_TEXT="$(cat "$REL_WF")"
+assert_eq "release.yml never sets draft: false" "$(grep -c 'draft: *false' "$REL_WF")" "0"
+assert_eq "both release uploads are drafts" "$(grep -c 'draft: *true' "$REL_WF")" "2"
+assert_contains "the release job waits for the APK so one job makes the draft" "$REL_TEXT" "needs: [build-iso, build-termux-rootfs, build-apk]"
+assert_contains "attach-apk is only a fallback after the release job" "$REL_TEXT" "needs.release.result != 'success'"
+assert_contains "the APK is uploaded with the ISO and rootfs" "$REL_TEXT" "apk-assets/rootforge-os-android-debug.apk.sha256"
+
 section "Makefile and auto/build — a failed build is a failed build"
 
 # make_build_project — a throwaway copy of the build entry points.

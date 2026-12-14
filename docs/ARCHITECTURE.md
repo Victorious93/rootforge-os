@@ -205,7 +205,7 @@ that Calamares expands `${USER}` in `shellprocess` as documented upstream, that
   `release-metadata.json` and `SHA256SUMS` from the real tarballs →
   `tests/verify-release-assets.sh` (now also refuses any file of 2 GiB or more) →
   upload. The APK job does not wait for live-build.
-  **[Certain] the ISO/rootfs assets are not kept in a draft in practice:** the APK job
+  **Fixed 2026-12-13 (v0.3.2):** `release.yml` now only makes a draft; see CHANGELOG. Before that, **[Certain] the ISO/rootfs assets are not kept in a draft in practice:** the APK job
   publishes the tag's release first, and the later `draft: true` upload finds that
   published release and adds to it (v0.3.1, run 41163131617). On v0.3.1 GitHub refused
   the ISO and tarballs (`size must be less than 2147483648`) after `install.sh`, the
