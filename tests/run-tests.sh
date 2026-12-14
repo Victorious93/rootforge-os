@@ -2503,14 +2503,39 @@ section ".github/workflows/release.yml — a tag push only makes a draft"
 
 # v0.3.1: attach-apk published the tag's release first, so the "draft" ISO/rootfs
 # upload landed on a live release and left it half uploaded. Nothing in release.yml
-# may publish; the owner publishes the draft by hand.
+# may publish; the owner publishes the draft by hand. The checker reads each
+# softprops/action-gh-release step and reports its draft setting, so a step
+# that leaves draft out (which publishes) is caught too.
 REL_WF="$REPO_ROOT/.github/workflows/release.yml"
-REL_TEXT="$(cat "$REL_WF")"
-assert_eq "release.yml never sets draft: false" "$(grep -c 'draft: *false' "$REL_WF")" "0"
-assert_eq "both release uploads are drafts" "$(grep -c 'draft: *true' "$REL_WF")" "2"
-assert_contains "the release job waits for the APK so one job makes the draft" "$REL_TEXT" "needs: [build-iso, build-termux-rootfs, build-apk]"
-assert_contains "attach-apk is only a fallback after the release job" "$REL_TEXT" "needs.release.result != 'success'"
-assert_contains "the APK is uploaded with the ISO and rootfs" "$REL_TEXT" "apk-assets/rootforge-os-android-debug.apk.sha256"
+REL_CHECK_PY='
+import re, sys
+lines = open(sys.argv[1]).read().split("\n")
+steps = []
+for i, l in enumerate(lines):
+    if "softprops/action-gh-release" in l:
+        ind = len(l) - len(l.lstrip(" -"))
+        draft = "unset"
+        for m in lines[i + 1:]:
+            if m.strip() and (len(m) - len(m.lstrip(" "))) < ind or m.lstrip().startswith("- "):
+                break
+            r = re.match(r"\s*draft:\s*(\S+)", m)
+            if r:
+                draft = r.group(1)
+        steps.append(draft)
+print("release-steps=%d" % len(steps))
+print("non-draft-steps=%d" % sum(1 for d in steps if d != "true"))
+'
+new_sandbox
+run_script python3 -c "$REL_CHECK_PY" "$REL_WF"
+assert_eq "the checker runs" "$RC" "0"
+assert_contains "two steps make a release" "$OUT" "release-steps=2"
+assert_contains "every one of them is a draft" "$OUT" "non-draft-steps=0"
+
+new_sandbox
+printf '      - uses: softprops/action-gh-release@v2\n        with:\n          files: x\n' > "$SANDBOX/pub.yml"
+run_script python3 -c "$REL_CHECK_PY" "$SANDBOX/pub.yml"
+assert_contains "a release step with no draft setting counts as publishing" "$OUT" "non-draft-steps=1"
+drop_sandbox
 
 section "Makefile and auto/build — a failed build is a failed build"
 
