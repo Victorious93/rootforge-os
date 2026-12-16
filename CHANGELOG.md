@@ -11,6 +11,9 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 - Flash Tools → ADB gets a **Live mirror** card on the desktop client only: **Open mirror window** starts the owner's own scrcpy with `--serial <target> --max-size 1280 --window-title "RootForge mirror"` and `ADB` set to RootForge's adb. A missing scrcpy gets an install hint per OS. The serial is checked against a strict pattern and is never typed. Idea from Bugjaeger's mirroring; scrcpy (Apache-2.0) is not bundled.
 - `:core` `ScreenMirror`; `ScreenMirrorTest` 4/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run against a phone or a desktop window.
 
+### Screen recording (2026-12-16)
+- Flash Tools → ADB → Screen gets **Record screen** (Android app and desktop client): `screenrecord --time-limit <1..180> /sdcard/Download/rf-screenrecord.mp4` on the target, then the MP4 is pulled into the library with a timestamped name and removed from the target. Idea from Bugjaeger. Only the typed number reaches the command, and only after a range check. Live mirroring is not part of this change.
+- `:core` `ScreenRecord`; `ScreenRecordTest` 4/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run on a phone.
 ### Support table (2026-12-16)
 - New **Support table** drawer screen (Android app and desktop client): every maker in `BrandCatalog` with its unlock route (unlock site, fastboot unlock, or none), Root wizard, fastboot flashing and MSM / EDL guide, plus official unlock and firmware buttons; and, with the build catalog loaded, one row per model (brand + codename) with its ROM, recovery and root counts. Idea from Chimera's model coverage list; built only from RootForge's own tables. Read-only.
 - `:core` `SupportMatrix` (`brands`, `models`, `brandFor`, filters). Tests: `SupportMatrixTest` 6/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run on a phone.

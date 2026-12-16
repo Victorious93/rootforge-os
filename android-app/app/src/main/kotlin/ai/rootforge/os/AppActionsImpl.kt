@@ -108,6 +108,7 @@ class AppActionsImpl(
     override fun mirrorScreen() {
         log.info("Live mirroring runs in the RootForge desktop app with scrcpy.")
     }
+    override fun adbScreenRecord(seconds: Int) { scope.launch { controller.adbScreenRecord(seconds) } }
     override fun debloatScan(then: (ai.rootforge.os.debloat.DebloatScan) -> Unit) { scope.launch { controller.debloatScan().onSuccess { then(it) } } }
     override fun debloatApply(plan: ai.rootforge.os.debloat.DebloatPlan.Ready, dryRun: Boolean, then: () -> Unit) {
         scope.launch { controller.debloatApply(plan, dryRun).onSuccess { then() } }

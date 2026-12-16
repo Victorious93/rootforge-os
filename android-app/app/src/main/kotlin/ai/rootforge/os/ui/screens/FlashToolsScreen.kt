@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -179,6 +180,18 @@ private fun AdbPane(state: AppUiState, actions: AppActions) {
             ActionButton("Screen info", Icons.Filled.Info, enabled = ready) { actions.adbScreenInfo() }
             ActionButton("Screenshot", Icons.Filled.PhotoCamera, enabled = ready) { actions.adbScreenshot() }
         }
+        var recordSeconds by rememberSaveable { mutableStateOf(ai.rootforge.os.screen.ScreenRecord.DEFAULT_SECONDS.toString()) }
+        val seconds = ai.rootforge.os.screen.ScreenRecord.parseSeconds(recordSeconds)
+        OutlinedTextField(
+            recordSeconds,
+            { recordSeconds = it.filter(Char::isDigit).take(3) },
+            Modifier.fillMaxWidth(),
+            label = { Text("Record length in seconds (1 to 180)") },
+            singleLine = true,
+            isError = seconds == null,
+        )
+        ActionButton("Record screen", Icons.Filled.Videocam, enabled = ready && seconds != null) { seconds?.let { actions.adbScreenRecord(it) } }
+        Text("Saves an MP4 (no sound) to the library. The connection is busy until the recording ends.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     ForgeCard("Logcat", "Holds the USB connection until you stop it", Icons.Filled.Terminal) {
