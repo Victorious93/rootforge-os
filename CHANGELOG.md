@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Debloater (2026-12-16)
+- New **Debloat** drawer screen (Android app and desktop client) for the USB target: scan, then remove (`pm uninstall -k --user 0`), disable (`pm disable-user --user 0`) or restore (`cmd package install-existing --user 0` + `pm enable --user 0`) preinstalled apps. Idea from Universal Android Debloater; the list (`:core` `DebloatCatalog`, 38 entries in four levels) is RootForge's own and nothing is copied from UAD (GPL-3.0; `:core` is Apache-2.0).
+- Gates: only listed packages, never a typed name; a fixed never-remove set; expert rows hidden unless asked for; unsafe rows never removed; one failing check refuses the whole plan; dry run by default; typed `REMOVE APPS` for remove and disable; the ADB session (Android) or `adb -s` serial (desktop) is captured before the confirm dialog.
+- Tests: 19 new `:core` tests (`DebloatTest` 13, `DebloatRunnerTest` 6). `:app` and `:desktop` not compiled here (Google's Maven is blocked in this session; CI is the check). Not run on a phone.
 ### Desktop mode works with any Termux build (2026-12-16)
 - **Why.** The owner runs VictorSuite with the APK but wants Desktop mode to work with any version of Termux. The transport (`com.termux` + `RUN_COMMAND`, trust-on-first-use pin) already allowed any certificate; the card, logs and docs said VictorSuite throughout and never mentioned Termux:X11.
 - **Change.** The card names the companion **Termux** unless the app proves it is VictorSuite (dedicated action or `ai.victorsuite.*` id). It says when moving between F-Droid, GitHub and VictorSuite builds changed the certificate, tells old Termux releases without `RUN_COMMAND` to update, and looks up **Termux:X11** (`com.termux.x11`, new `<queries>` entry) to say whether Start gets an X11 display or falls back to VNC. No change to the pin rule, the command sent, the permissions or signing.
