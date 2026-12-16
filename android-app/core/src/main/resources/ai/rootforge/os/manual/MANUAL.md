@@ -246,6 +246,10 @@ Drawer → **Support table** (Android app and desktop client). It shows what Roo
 - Search matches maker, model or codename. Up to 60 models are shown at once.
 - A row says what is possible, not that RootForge was tested on that model.
 
+**Wireless debugging (desktop client only, Devices)**
+
+On the desktop client, Devices has a **Wireless debugging** card for Android 11 and newer. On the phone, open Developer options → Wireless debugging → **Pair device with pairing code**. Type the IP address and port it shows and the six-digit code, then tap **Pair** (`adb pair`). The code is never written to the log and is cleared after each try. Then type the address shown on the Wireless debugging screen itself (a different port) and tap **Connect** (`adb connect`). The phone then appears in Devices like a USB one. The Android app cannot pair another phone over Wi-Fi yet.
+
 ### Ask
 
 Type a short question such as "adb devices shows nothing" or "how do I unlock the bootloader?".
