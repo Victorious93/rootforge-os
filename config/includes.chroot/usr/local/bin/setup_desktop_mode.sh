@@ -2,7 +2,7 @@
 # RootForge OS — Desktop mode environment (XFCE, X11/VNC, VS Code, RootForge desktop)
 # Victorious Framework | Origin Source Labs
 #
-# Idempotent installer for the Linux desktop that VictorSuite hosts. Run it
+# Idempotent installer for the Linux desktop that VictorSuite or Termux hosts. Run it
 # inside the Debian rootfs (PRoot or chroot). It never flashes a device and
 # never talks to Android PackageManager.
 #
