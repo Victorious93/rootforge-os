@@ -445,6 +445,21 @@ class TargetController(
         requireAdb().shell(cmd, timeoutMs = 60_000) { log.out(it) }.output
     }
 
+    suspend fun debloatScan(): Result<ai.rootforge.os.debloat.DebloatScan> = operation("Debloat scan") {
+        val conn = requireAdb()
+        ai.rootforge.os.debloat.DebloatRunner(log, approvals).scan { conn.shell(it, timeoutMs = 60_000).output }
+    }
+
+    /** The ADB session is captured before the confirm dialog, so the plan never follows a different phone. */
+    suspend fun debloatApply(plan: ai.rootforge.os.debloat.DebloatPlan.Ready, dryRun: Boolean): Result<ai.rootforge.os.debloat.DebloatResult> =
+        operation("${plan.action.verb} apps") {
+            val conn = requireAdb()
+            ai.rootforge.os.debloat.DebloatRunner(log, approvals).apply(plan, dryRun) { cmd ->
+                val r = conn.shell(cmd, timeoutMs = 60_000)
+                r.output to r.exitCode
+            }
+        }
+
     suspend fun adbScreenInfo(): Result<Unit> = operation("Screen info") {
         val conn = requireAdb()
         log.command("adb shell wm size")
