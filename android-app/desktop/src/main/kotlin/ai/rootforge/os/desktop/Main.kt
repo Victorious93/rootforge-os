@@ -162,6 +162,7 @@ private fun rememberDesktopUiState(
             "A Raspberry Pi uses this same Linux host path. On Windows also install the Google USB driver / Qualcomm 9008 driver — see the README.",
         identities = identities,
         serialBusy = serialBusy,
+        screenMirror = true,
     )
 }
 

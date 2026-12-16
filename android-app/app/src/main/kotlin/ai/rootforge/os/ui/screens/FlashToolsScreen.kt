@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.FolderOpen
@@ -198,6 +199,17 @@ private fun AdbPane(state: AppUiState, actions: AppActions) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.logcatRunning) ActionButton("Stop", Icons.Filled.Stop, ActionKind.Danger) { actions.stopLogcat() }
             else ActionButton("Start", Icons.Filled.PlayArrow, ActionKind.Primary, enabled = ready) { actions.startLogcat(filter.trim()) }
+        }
+    }
+
+    if (state.screenMirror) {
+        ForgeCard("Live mirror", "See and control the target in a window, with scrcpy", Icons.Filled.Cast) {
+            ActionButton("Open mirror window", Icons.Filled.Cast, ActionKind.Primary, enabled = state.isMode(TargetMode.ADB)) { actions.mirrorScreen() }
+            Text(
+                "Needs scrcpy installed on this computer. RootForge starts it with this target's serial and the same adb; close the window to stop.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
