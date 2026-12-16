@@ -276,6 +276,19 @@ class HostController(
         infoState.value?.rows?.forEach { (k, v) -> log.out("$k: $v") }
     }
 
+    suspend fun debloatScan(): Result<ai.rootforge.os.debloat.DebloatScan> = operation("Debloat scan") {
+        ai.rootforge.os.debloat.DebloatRunner(log, approvals).scan { adb(listOf("shell", it), 60_000).output }
+    }
+
+    /** `adb` stays pinned to the serial captured when this operation started, across the confirm dialog. */
+    suspend fun debloatApply(plan: ai.rootforge.os.debloat.DebloatPlan.Ready, dryRun: Boolean): Result<ai.rootforge.os.debloat.DebloatResult> =
+        operation("${plan.action.verb} apps") {
+            ai.rootforge.os.debloat.DebloatRunner(log, approvals).apply(plan, dryRun) { cmd ->
+                val r = adb(listOf("shell", cmd), 60_000)
+                r.output to r.exit
+            }
+        }
+
     suspend fun adbListPackages(thirdPartyOnly: Boolean = false): Result<String> = operation("List packages") {
         val args = if (thirdPartyOnly) listOf("shell", "pm", "list", "packages", "-3") else listOf("shell", "pm", "list", "packages")
         log.command("adb ${args.drop(1).joinToString(" ")}")
