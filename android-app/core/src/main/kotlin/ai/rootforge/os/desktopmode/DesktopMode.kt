@@ -238,11 +238,48 @@ object DesktopMode {
             booleanExtras = mapOf(VictorSuite.EXTRA_BACKGROUND to false),
         )
 
-    /** Fixed command line. The UI never interpolates user text into this. */
-    fun runCommandLine(op: DesktopModeOp, edition: DesktopEdition? = null): String =
-        "command -v ${VictorSuite.ENTRY_COMMAND} >/dev/null && exec ${VictorSuite.ENTRY_COMMAND} ${opWords(op, edition)} || " +
-            "{ echo 'rootforge-desktop-mode is not on PATH. Inside the Debian rootfs run setup_desktop_mode.sh, " +
-            "or install the Termux wrapper from the RootForge tree.'; exit 1; }"
+    /** Here-document delimiter for [ENTRY_SCRIPT]; the script must never contain it on a line of its own. */
+    const val ENTRY_HEREDOC_END = "ROOTFORGE_ENTRY_EOF"
+
+    /**
+     * The Termux-side `rootforge-desktop-mode`, bundled from `termux/desktop-mode-entry.sh`
+     * (a test keeps the two identical). Written into Termux the first time a command runs
+     * and it is missing, so a fresh install needs no manual copy.
+     */
+    val ENTRY_SCRIPT: String by lazy {
+        val stream = DesktopMode::class.java.getResourceAsStream("desktop-mode-entry.sh")
+            ?: error("desktop-mode-entry.sh is missing from the :core resources")
+        stream.use { it.readBytes().toString(Charsets.UTF_8) }.also {
+            require(it.lines().none { line -> line == ENTRY_HEREDOC_END }) { "entry script contains the heredoc delimiter" }
+        }
+    }
+
+    /**
+     * Fixed command line. The UI never interpolates user text into this: the operation and
+     * edition are enum tokens, and the installed script is the bundled [ENTRY_SCRIPT].
+     * If `rootforge-desktop-mode` is not on PATH and proot-distro is installed, it is written
+     * to `$PREFIX/bin` first (mode 0700, via a temp file and `mv`).
+     */
+    fun runCommandLine(op: DesktopModeOp, edition: DesktopEdition? = null): String {
+        val cmd = VictorSuite.ENTRY_COMMAND
+        return buildString {
+            append("if ! command -v $cmd >/dev/null 2>&1; then\n")
+            append("  if command -v proot-distro >/dev/null 2>&1; then\n")
+            append("    bin=\"${'$'}{PREFIX:-${VictorSuite.TERMUX_FILES}/usr}/bin\"\n")
+            append("    t=\"${'$'}(mktemp \"${'$'}bin/.$cmd.XXXXXX\")\" || { echo 'Could not write to the Termux bin folder.'; exit 1; }\n")
+            append("    cat > \"${'$'}t\" <<'$ENTRY_HEREDOC_END'\n")
+            append(ENTRY_SCRIPT.trimEnd('\n'))
+            append("\n$ENTRY_HEREDOC_END\n")
+            append("    chmod 700 \"${'$'}t\" && mv -f \"${'$'}t\" \"${'$'}bin/$cmd\" || { rm -f \"${'$'}t\"; echo 'Could not install $cmd.'; exit 1; }\n")
+            append("    echo \"Installed $cmd in ${'$'}bin\"\n")
+            append("  else\n")
+            append("    echo '$cmd is not on PATH and proot-distro is not installed. Install the RootForge rootfs with its install.sh first.'\n")
+            append("    exit 1\n")
+            append("  fi\n")
+            append("fi\n")
+            append("exec $cmd ${opWords(op, edition)}")
+        }
+    }
 
     /** The words after the command: the operation, and for setup only, an edition token from the enum. */
     fun opWords(op: DesktopModeOp, edition: DesktopEdition?): String =

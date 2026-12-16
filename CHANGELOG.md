@@ -7,6 +7,11 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Desktop mode installs its Termux command itself (2026-12-16)
+- When `rootforge-desktop-mode` is not on Termux's PATH and `proot-distro` is installed, the Desktop mode RUN_COMMAND line now writes the bundled copy of `termux/desktop-mode-entry.sh` to `$PREFIX/bin` (temp file, mode 0700, `mv`) and then runs it, so a fresh install needs no manual copy. Without `proot-distro` it says to install the rootfs first. A present command is never rewritten.
+- The bundle lives in `:core` resources; `tests/test_desktop_mode_entry.py` keeps it byte-identical to `termux/desktop-mode-entry.sh`, ASCII-only (its em-dash became a hyphen) and free of the here-document delimiter.
+- Tests: `:core` `DesktopModeTest` runs the real line in bash against a temp `PREFIX` and a stub `proot-distro` (installs once, forwards `setup lxqt`, leaves no temp file; refuses without proot-distro). `:core:test` **551/0**, Python unittest **423** OK, `bash tests/run-tests.sh` **1113/0**, `bash tests/lint.sh` clean. `:app` built only in CI. Not run on a phone.
+
 ### Desktop mode built-in Termux wrapper forwards the edition (2026-12-16)
 - The fallback `rootforge-desktop-mode` that `setup_desktop_mode.sh` writes into the Termux prefix (used when `desktop-mode-entry.sh` is not beside it, as in the rootfs) passed only the first word, so **Set up LXQt** / **Set up MATE** from the phone set up the remembered or default edition instead. It now forwards every word; `rootforge_desktop_mode.sh` still validates them.
 - `docs/DESKTOP_MODE.md` phone steps: the Termux command must exist before the card's buttons work; the button is **Set up <edition>**, not "Set up environment".
