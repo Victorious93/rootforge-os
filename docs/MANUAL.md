@@ -404,6 +404,15 @@ Below the guide, an **experimental** Sahara / Firehose pane still exists. It is 
 
 Retail phones accept only the OEM-signed programmer. A planned native (JNI) reuse of EDL-Commander is **not implemented**.
 
+**MediaTek phones (desktop client only, MSM / EDL screen)**
+
+The desktop client's MSM / EDL screen has a **MediaTek (mtkclient)** card. It runs [mtkclient](https://github.com/bkerler/mtkclient), which you install yourself (RootForge ships none of its code), and it is **read-only**:
+
+- **Read partition table** runs `mtk printgpt` and lists the partition names as chips.
+- **Back up to library** runs `mtk r <partition> <file>` and saves `mtk-<partition>-<time>.img` in the library. An empty or failed read is deleted.
+- Before each run, power the phone off, hold its BROM / preloader key combination (often Volume Up + Volume Down) and plug it in when the log says mtkclient is waiting. RootForge waits up to five minutes.
+- Writing, erasing and unlocking are not offered here; use mtkclient directly for those.
+
 ### Root / Patching
 
 RootForge does **not** patch a boot image itself. It hands the image to a root manager on the **target**.

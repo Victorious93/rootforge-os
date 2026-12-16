@@ -207,6 +207,8 @@ class DesktopActions(
 
     override fun wirelessPair(address: String, code: String) { scope.launch { controller.wirelessPair(address, code) } }
     override fun wirelessConnect(address: String) { scope.launch { controller.wirelessConnect(address) } }
+    override fun mtkPrintGpt(then: (List<String>) -> Unit) { scope.launch { controller.mtkPrintGpt().onSuccess { then(it) } } }
+    override fun mtkBackupPartition(partition: String) { scope.launch { controller.mtkBackupPartition(partition) } }
     override fun scanUsb() = controller.scanUsb()
     override fun adbDeviceCheck() { scope.launch { controller.adbDeviceCheck() } }
     override fun adbListPackages(thirdPartyOnly: Boolean) { scope.launch { controller.adbListPackages(thirdPartyOnly) } }

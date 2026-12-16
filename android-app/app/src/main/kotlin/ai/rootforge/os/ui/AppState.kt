@@ -51,6 +51,8 @@ data class AppUiState(
     val terminalHandoff: Boolean = false,
     /** True on the desktop client, which can pair and connect Android 11+ Wireless debugging with the host's adb. */
     val wirelessAdb: Boolean = false,
+    /** True on the desktop client, which can run the owner's mtkclient for MediaTek phones. */
+    val mtkClient: Boolean = false,
     /** True on the desktop client, which can start scrcpy for live mirroring. */
     val screenMirror: Boolean = false,
     /**
@@ -165,6 +167,11 @@ interface AppActions {
 
     /** Desktop: `adb connect <host:port>`. */
     fun wirelessConnect(address: String)
+    /** Desktop: `mtk printgpt` (read-only). [then] gets the partition names. Android: logs that it is desktop-only. */
+    fun mtkPrintGpt(then: (List<String>) -> Unit)
+
+    /** Desktop: `mtk r <partition>` into the library (read-only on the phone). */
+    fun mtkBackupPartition(partition: String)
 
     fun scanUsb()
     fun adbDeviceCheck()
@@ -272,6 +279,8 @@ object NoopActions : AppActions {
     override fun answerApproval(id: Long, approve: Boolean, typed: String) = Unit
     override fun wirelessPair(address: String, code: String) = Unit
     override fun wirelessConnect(address: String) = Unit
+    override fun mtkPrintGpt(then: (List<String>) -> Unit) = Unit
+    override fun mtkBackupPartition(partition: String) = Unit
     override fun scanUsb() = Unit
     override fun adbDeviceCheck() = Unit
     override fun adbListPackages(thirdPartyOnly: Boolean) = Unit
