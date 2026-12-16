@@ -313,6 +313,18 @@ class HostController(
         pullToLibrary(remote, "rf-screencap.png")
     }
 
+    suspend fun adbScreenRecord(seconds: Int): Result<LibraryFile> = operation("Screen record") {
+        val cmd = ai.rootforge.os.screen.ScreenRecord.command(seconds)
+        log.command("adb shell $cmd")
+        log.info("Recording the target's screen for $seconds s.")
+        val r = adb(listOf("shell") + cmd.split(' '), ai.rootforge.os.screen.ScreenRecord.timeoutMs(seconds))
+        log.out(r.output)
+        if (!r.ok) throw IOException(r.output.ifBlank { "screenrecord failed" })
+        val saved = pullToLibrary(ai.rootforge.os.screen.ScreenRecord.REMOTE_PATH, ai.rootforge.os.screen.ScreenRecord.libraryName(System.currentTimeMillis()))
+        adb(listOf("shell", "rm", "-f", ai.rootforge.os.screen.ScreenRecord.REMOTE_PATH), 15_000)
+        saved
+    }
+
     suspend fun adbSideload(zip: LibraryFile): Result<Unit> = operation("Sideload ${zip.name}") {
         log.command("adb sideload ${zip.name}")
         val r = adb(listOf("sideload", zip.file.absolutePath), 600_000)
@@ -353,6 +365,46 @@ class HostController(
         library.refresh()
         log.info("Saved ${humanSize(dest.length())} to library as ${dest.name}.")
         LibraryFile(dest.name, dest)
+    @Volatile private var mirrorProc: Process? = null
+
+    /**
+     * Starts scrcpy for the connected adb serial. scrcpy runs on its own (it pushes its
+     * server to /data/local/tmp and streams the screen); closing its window ends it.
+     * It does not hold this device's operation lock, so other actions still run.
+     */
+    fun mirrorScreen() {
+        val running = mirrorProc
+        if (running != null && running.isAlive) {
+            log.info("The mirror window is already open.")
+            return
+        }
+        val serial = activeSerial() ?: run { log.error("Connect to a target over ADB first."); return }
+        if (!ai.rootforge.os.screen.ScreenMirror.isValidSerial(serial)) { log.error("This target's serial cannot be passed to scrcpy."); return }
+        val exe = HostToolset.exeNames("scrcpy").firstNotNullOfOrNull { HostToolset.which(it) }
+        if (exe == null) {
+            val os = System.getProperty("os.name").orEmpty().lowercase()
+            log.warn(ai.rootforge.os.screen.ScreenMirror.installHint(HostToolset.isWindows(), os.contains("mac")))
+            return
+        }
+        val args = ai.rootforge.os.screen.ScreenMirror.args(serial)
+        log.command("scrcpy ${args.joinToString(" ") { if (it == serial) SerialMask.mask(serial) else it }}")
+        try {
+            val pb = ProcessBuilder(listOf(exe.absolutePath) + args).redirectErrorStream(true)
+            tools.adb?.let { pb.environment()["ADB"] = it.absolutePath }
+            val proc = pb.start()
+            proc.outputStream.close()
+            mirrorProc = proc
+            scope.launch(Dispatchers.IO) {
+                try {
+                    proc.inputStream.bufferedReader().useLines { lines -> lines.forEach { logMasked(it) } }
+                    log.info("Mirror window closed (exit ${proc.waitFor()}).")
+                } catch (e: Exception) {
+                    log.warn("Mirror ended: ${e.message}")
+                }
+            }
+        } catch (e: Exception) {
+            log.error("Could not start scrcpy: ${e.message}")
+        }
     }
 
     fun startLogcat(filter: String) {

@@ -51,6 +51,8 @@ data class AppUiState(
     val terminalHandoff: Boolean = false,
     /** True on the desktop client, which can run the owner's mtkclient for MediaTek phones. */
     val mtkClient: Boolean = false,
+    /** True on the desktop client, which can start scrcpy for live mirroring. */
+    val screenMirror: Boolean = false,
     /**
      * VictorSuite Desktop mode. Null on the desktop client (hidden). On Android this is
      * always set, including the "not installed" hint, so a missing companion never crashes.
@@ -175,6 +177,11 @@ interface AppActions {
     fun debloatApply(plan: DebloatPlan.Ready, dryRun: Boolean, then: () -> Unit)
     fun adbScreenInfo()
     fun adbScreenshot()
+
+    /** Desktop: opens a live scrcpy window for the connected target. Android: logs that it is desktop-only. */
+    fun mirrorScreen()
+    /** Records the target's screen for [seconds] (1 to 180) and pulls the MP4 into the library. */
+    fun adbScreenRecord(seconds: Int)
     fun fastbootPartitionInfo()
     fun inspectLibraryFile(file: LibraryFile): FileInspection
     fun verifySha256(file: LibraryFile, expectedHex: String): DigestCheck
@@ -272,6 +279,8 @@ object NoopActions : AppActions {
     override fun debloatApply(plan: DebloatPlan.Ready, dryRun: Boolean, then: () -> Unit) = Unit
     override fun adbScreenInfo() = Unit
     override fun adbScreenshot() = Unit
+    override fun mirrorScreen() = Unit
+    override fun adbScreenRecord(seconds: Int) = Unit
     override fun fastbootPartitionInfo() = Unit
     override fun inspectLibraryFile(file: LibraryFile) = ai.rootforge.os.core.FileInspector.inspect(file.name, file.size, ByteArray(0), "")
     override fun verifySha256(file: LibraryFile, expectedHex: String) = ai.rootforge.os.core.DigestCheck(false, expectedHex, "", "preview")

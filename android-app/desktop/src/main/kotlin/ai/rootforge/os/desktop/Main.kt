@@ -163,6 +163,7 @@ private fun rememberDesktopUiState(
         identities = identities,
         serialBusy = serialBusy,
         mtkClient = true,
+        screenMirror = true,
     )
 }
 
