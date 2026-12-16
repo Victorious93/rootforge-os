@@ -2052,6 +2052,24 @@ assert_eq "entry refuses an unknown edition" "$RC" "1"
 unset ROOTFORGE_PROOT_DISTRO
 
 new_sandbox
+mkdir -p "$SANDBOX/fakebin" "$SANDBOX/prefix/bin"
+printf '#!/bin/sh\nexit 0\n' > "$SANDBOX/fakebin/xfce4-session"
+printf '#!/bin/sh\necho "proot-distro $*" >> "%s"\nexit 0\n' "$RF_STUB_LOG" > "$SANDBOX/fakebin/proot-distro"
+chmod +x "$SANDBOX/fakebin/xfce4-session" "$SANDBOX/fakebin/proot-distro"
+export PATH="$SANDBOX/fakebin:$PATH"
+export ROOTFORGE_TERMUX_PREFIX="$SANDBOX/prefix"
+export ROOTFORGE_TERMUX_WRAPPER_SRC=""
+export ROOTFORGE_DESKTOP_MODE_STATE="$SANDBOX/dm-state"
+run_script bash "$SETUP_DM"
+assert_contains "setup writes the built-in wrapper when no entry script is beside it" "$OUT" "built-in Termux wrapper"
+run_script bash "$SANDBOX/prefix/bin/rootforge-desktop-mode" setup lxqt
+assert_contains "built-in wrapper forwards the edition" "$(cat "$RF_STUB_LOG")" "rootforge_desktop_mode.sh setup lxqt"
+: > "$RF_STUB_LOG"
+run_script bash "$SANDBOX/prefix/bin/rootforge-desktop-mode"
+assert_contains "built-in wrapper starts by default" "$(cat "$RF_STUB_LOG")" "rootforge_desktop_mode.sh start"
+unset ROOTFORGE_TERMUX_WRAPPER_SRC
+
+new_sandbox
 run_script bash "$SESSION_DM" --bogus
 assert_eq "session rejects an unknown argument" "$RC" "1"
 assert_contains "session lists the real operations" "$OUT" "expected start, stop, setup, status"
