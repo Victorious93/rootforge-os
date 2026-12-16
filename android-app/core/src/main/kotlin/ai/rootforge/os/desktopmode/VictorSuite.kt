@@ -52,11 +52,24 @@ object VictorSuite {
     const val SERVICE_DESKTOP_MODE = "com.termux.zerocore.desktop.DesktopModeService"
     const val EXTRA_OPERATION = "ai.victorsuite.extra.OPERATION"
     const val EXTRA_DISPLAY = "ai.victorsuite.extra.DISPLAY"
+    const val EXTRA_EDITION = "ai.victorsuite.extra.EDITION"
 
     const val DEFAULT_DISPLAY = ":0"
 
     /** Termux:X11, the X server app plain Termux uses. VictorSuite has its own X server. */
     const val TERMUX_X11_PACKAGE = "com.termux.x11"
+}
+
+/** Linux desktops `setup_desktop_mode.sh --edition` can install inside the RootForge rootfs. */
+enum class DesktopEdition(val wire: String, val label: String, val note: String) {
+    XFCE("xfce", "XFCE", "The default. Light and complete."),
+    LXQT("lxqt", "LXQt", "The lightest; good on older phones."),
+    MATE("mate", "MATE", "A classic layout; a little heavier than XFCE."),
+    ;
+
+    companion object {
+        fun fromWire(value: String): DesktopEdition? = entries.firstOrNull { it.wire == value }
+    }
 }
 
 enum class DesktopModeOp(val wire: String) {
