@@ -332,6 +332,41 @@ class HostController(
         if (!r.ok) throw IOException(r.output.ifBlank { "adb sideload failed" })
     }
 
+    private fun requireMtk(): File =
+        HostToolset.exeNames("mtk").firstNotNullOfOrNull { HostToolset.which(it) }
+            ?: throw IOException(ai.rootforge.os.mtk.MtkClient.installHint(HostToolset.isWindows()))
+
+    /** Read-only: lists the MediaTek phone's partitions through the owner's mtkclient. */
+    suspend fun mtkPrintGpt(): Result<List<String>> = operation("mtkclient: partition table") {
+        val exe = requireMtk()
+        log.info(ai.rootforge.os.mtk.MtkClient.HOW_TO_CONNECT)
+        log.command("mtk printgpt")
+        val r = runner.run(exe, ai.rootforge.os.mtk.MtkClient.printGptArgs(), ai.rootforge.os.mtk.MtkClient.TIMEOUT_MS)
+        r.output.lines().filter { it.isNotBlank() }.forEach { logMasked(it) }
+        if (!r.ok) throw IOException("mtk printgpt exited with ${r.exit}")
+        val names = ai.rootforge.os.mtk.MtkClient.parseGpt(r.output)
+        log.info("mtkclient listed ${names.size} partitions.")
+        names
+    }
+
+    /** Read-only on the phone: copies one partition into the library with a new name. */
+    suspend fun mtkBackupPartition(partition: String): Result<LibraryFile> = operation("mtkclient: back up $partition") {
+        if (!ai.rootforge.os.mtk.MtkClient.isValidPartition(partition)) throw IOException("Not a partition name: $partition")
+        val exe = requireMtk()
+        val dest = library.fileFor(ai.rootforge.os.mtk.MtkClient.backupName(partition, System.currentTimeMillis()))
+        log.info(ai.rootforge.os.mtk.MtkClient.HOW_TO_CONNECT)
+        log.command("mtk r $partition ${dest.name}")
+        val r = runner.run(exe, ai.rootforge.os.mtk.MtkClient.readPartitionArgs(partition, dest.absolutePath), ai.rootforge.os.mtk.MtkClient.TIMEOUT_MS)
+        r.output.lines().filter { it.isNotBlank() }.forEach { logMasked(it) }
+        if (!r.ok || !dest.isFile || dest.length() == 0L) {
+            dest.delete()
+            throw IOException("mtk r $partition did not produce a backup (exit ${r.exit}).")
+        }
+        library.refresh()
+        log.info("Saved ${humanSize(dest.length())} to library as ${dest.name}.")
+        LibraryFile(dest.name, dest)
+    }
+
     @Volatile private var mirrorProc: Process? = null
 
     /**
