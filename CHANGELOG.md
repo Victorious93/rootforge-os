@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### MediaTek through mtkclient on the desktop client (2026-12-16)
+- MSM / EDL gets a desktop-only **MediaTek (mtkclient)** card: **Read partition table** (`mtk printgpt`) and **Back up to library** (`mtk r <partition> <file>`, saved as `mtk-<partition>-<time>.img`). Read-only on the phone; write, erase and unlock are left to mtkclient. mtkclient (GPL-3.0) is the owner's own install and none of its code is copied; missing `mtk` gets an install hint.
+- `:core` `MtkClient` (fixed argument lists, partition-name check, `printgpt` parsing [Likely] matches mtkclient's output format; the raw output is always logged). `MtkClientTest` 5/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run against a MediaTek phone.
+
 ### Live mirror through scrcpy on the desktop client (2026-12-16)
 - Flash Tools → ADB gets a **Live mirror** card on the desktop client only: **Open mirror window** starts the owner's own scrcpy with `--serial <target> --max-size 1280 --window-title "RootForge mirror"` and `ADB` set to RootForge's adb. A missing scrcpy gets an install hint per OS. The serial is checked against a strict pattern and is never typed. Idea from Bugjaeger's mirroring; scrcpy (Apache-2.0) is not bundled.
 - `:core` `ScreenMirror`; `ScreenMirrorTest` 4/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run against a phone or a desktop window.
