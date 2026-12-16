@@ -226,6 +226,14 @@ class AppActionsImpl(
         app.approvals.answer(id, approve, typed)
     }
 
+    override fun wirelessPair(address: String, code: String) {
+        log.info("Wireless debugging pairing runs in the RootForge desktop app for now.")
+    }
+
+    override fun wirelessConnect(address: String) {
+        log.info("Wireless debugging runs in the RootForge desktop app for now.")
+    }
+
     override fun scanUsb() = controller.scanUsb()
     override fun adbDeviceCheck() { scope.launch { controller.adbDeviceCheck() } }
     override fun adbListPackages(thirdPartyOnly: Boolean) { scope.launch { controller.adbListPackages(thirdPartyOnly) } }

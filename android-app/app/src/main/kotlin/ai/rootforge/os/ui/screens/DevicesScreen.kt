@@ -67,6 +67,7 @@ fun DevicesScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = RootGuides.columnsForWidthDp(maxWidth.value.roundToInt())
         ScreenColumn {
+            if (state.wirelessAdb) WirelessAdbCard(actions)
             ForgeCard("Connected phones", "USB attach plus a poll of ADB, fastboot and Qualcomm 9008. Identify is read-only.", Icons.Filled.PhoneAndroid) {
                 Text(
                     if (pc) {

@@ -374,6 +374,29 @@ class HostController(
         }
     }
 
+    /** `adb pair`: not tied to a device serial, so it runs outside the per-device lock. The code is masked in the log. */
+    suspend fun wirelessPair(address: String, code: String): Result<Unit> = runCatching {
+        val exe = tools.adb ?: throw IOException("adb not found on PATH / ANDROID_HOME.")
+        val args = ai.rootforge.os.adbwifi.WirelessAdb.pairArgs(address, code)
+        log.command(ai.rootforge.os.adbwifi.WirelessAdb.maskedPairLine(address))
+        val r = withContext(Dispatchers.IO) { runner.run(exe, args, 60_000) }
+        val out = r.output.replace(code, "******")
+        if (out.isNotBlank()) log.out(out.trim())
+        if (!r.ok || !ai.rootforge.os.adbwifi.WirelessAdb.pairSucceeded(r.output)) throw IOException("Pairing did not succeed. Check the address and the six-digit code on the phone; the code changes each time.")
+        log.info("Paired. Now connect to the address shown under Wireless debugging (not the pairing port).")
+    }.onFailure { log.error(it.message ?: "pair failed") }
+
+    suspend fun wirelessConnect(address: String): Result<Unit> = runCatching {
+        val exe = tools.adb ?: throw IOException("adb not found on PATH / ANDROID_HOME.")
+        val args = ai.rootforge.os.adbwifi.WirelessAdb.connectArgs(address)
+        log.command("adb ${args.joinToString(" ")}")
+        val r = withContext(Dispatchers.IO) { runner.run(exe, args, 30_000) }
+        if (r.output.isNotBlank()) log.out(r.output.trim())
+        if (!ai.rootforge.os.adbwifi.WirelessAdb.connectSucceeded(r.output)) throw IOException("adb could not connect to $address.")
+        log.info("Connected over Wi-Fi. The phone now shows on Devices as $address.")
+        scanUsb()
+    }.onFailure { log.error(it.message ?: "connect failed") }
+
     fun startLogcat(filter: String) {
         val exe = tools.adb ?: run { log.error("adb not found on PATH / ANDROID_HOME."); return }
         val serial = activeSerial() ?: run { log.error("Connect to a target over ADB first."); return }

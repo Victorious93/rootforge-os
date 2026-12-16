@@ -205,6 +205,8 @@ class DesktopActions(
         controller.approvals.answer(id, approve, typed)
     }
 
+    override fun wirelessPair(address: String, code: String) { scope.launch { controller.wirelessPair(address, code) } }
+    override fun wirelessConnect(address: String) { scope.launch { controller.wirelessConnect(address) } }
     override fun scanUsb() = controller.scanUsb()
     override fun adbDeviceCheck() { scope.launch { controller.adbDeviceCheck() } }
     override fun adbListPackages(thirdPartyOnly: Boolean) { scope.launch { controller.adbListPackages(thirdPartyOnly) } }

@@ -11,6 +11,8 @@ matrix: `docs/PLATFORM_SUPPORT.md`. Security: `docs/SECURITY_MODEL.md`. Plan:
 
 ## PROJECT STATE
 
+> **Update 2026-12-16 (wireless ADB):** branch `feat/wireless-adb`. Desktop-only Wireless debugging card on Devices (`adb pair` / `adb connect` through `:core` `WirelessAdb`; code masked, not saved). Android phone-to-phone pairing (ADB TLS + SPAKE2 in the app's own client) is not built. `WirelessAdbTest` 6/0. Not run against a phone.
+
 > **Update 2026-12-16 (scrcpy mirror):** branch `feat/scrcpy-mirror`, on `main` `a3ba3b4` (#111 support table merged). Desktop-only **Live mirror** card starts the owner's scrcpy for the active adb serial (`:core` `ScreenMirror`, `HostController.mirrorScreen`; not under the serial op lock; one window at a time). Android logs that mirroring is desktop-only. `ScreenMirrorTest` 4/0. Not run against a phone.
 
 > **Update 2026-12-16 (screen recording):** branch `feat/screen-record`. Flash Tools → ADB → Screen **Record screen** (1 to 180 s) on Android and desktop; `:core` `ScreenRecord` builds the fixed command. `ScreenRecordTest` 4/0. Live mirroring (scrcpy on the PC, phone-to-phone on Android) not started. `:app` / `:desktop` compile left to CI.

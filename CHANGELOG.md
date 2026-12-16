@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Wireless debugging pairing on the desktop client (2026-12-16)
+- Devices gets a desktop-only **Wireless debugging** card: **Pair** runs `adb pair <ip:port> <code>` and **Connect** runs `adb connect <ip:port>` with the host's adb, then refreshes Devices. Addresses and the six-digit code are checked before anything runs; the code is masked in the log and in adb's echoed output, never saved, and cleared after each try. Idea from Bugjaeger's wireless pairing. The Android app does not pair another phone over Wi-Fi yet (that needs ADB's TLS pairing protocol in the app's own client).
+- `:core` `WirelessAdb`; `WirelessAdbTest` 6/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run against a phone.
+
 ### Live mirror through scrcpy on the desktop client (2026-12-16)
 - Flash Tools → ADB gets a **Live mirror** card on the desktop client only: **Open mirror window** starts the owner's own scrcpy with `--serial <target> --max-size 1280 --window-title "RootForge mirror"` and `ADB` set to RootForge's adb. A missing scrcpy gets an install hint per OS. The serial is checked against a strict pattern and is never typed. Idea from Bugjaeger's mirroring; scrcpy (Apache-2.0) is not bundled.
 - `:core` `ScreenMirror`; `ScreenMirrorTest` 4/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run against a phone or a desktop window.

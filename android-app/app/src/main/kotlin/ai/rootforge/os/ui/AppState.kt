@@ -49,6 +49,8 @@ data class AppUiState(
     val terminalApp: String = "",
     /** True where RootForge can launch another app (Android). Desktop has no hand-off. */
     val terminalHandoff: Boolean = false,
+    /** True on the desktop client, which can pair and connect Android 11+ Wireless debugging with the host's adb. */
+    val wirelessAdb: Boolean = false,
     /** True on the desktop client, which can start scrcpy for live mirroring. */
     val screenMirror: Boolean = false,
     /**
@@ -158,6 +160,12 @@ interface AppActions {
 
     fun answerApproval(id: Long, approve: Boolean, typed: String)
 
+    /** Desktop: `adb pair <host:port> <code>`. The code is never logged. */
+    fun wirelessPair(address: String, code: String)
+
+    /** Desktop: `adb connect <host:port>`. */
+    fun wirelessConnect(address: String)
+
     fun scanUsb()
     fun adbDeviceCheck()
     fun adbListPackages(thirdPartyOnly: Boolean)
@@ -262,6 +270,8 @@ object NoopActions : AppActions {
     override fun installCustomRecovery(probe: RecoveryProbe, file: LibraryFile, dryRun: Boolean, publishedMd5: String?, publishedSha256: String?) = Unit
     override fun rebootCustomRecovery(probe: RecoveryProbe) = Unit
     override fun answerApproval(id: Long, approve: Boolean, typed: String) = Unit
+    override fun wirelessPair(address: String, code: String) = Unit
+    override fun wirelessConnect(address: String) = Unit
     override fun scanUsb() = Unit
     override fun adbDeviceCheck() = Unit
     override fun adbListPackages(thirdPartyOnly: Boolean) = Unit
