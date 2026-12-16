@@ -7,6 +7,11 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Desktop mode built-in Termux wrapper forwards the edition (2026-12-16)
+- The fallback `rootforge-desktop-mode` that `setup_desktop_mode.sh` writes into the Termux prefix (used when `desktop-mode-entry.sh` is not beside it, as in the rootfs) passed only the first word, so **Set up LXQt** / **Set up MATE** from the phone set up the remembered or default edition instead. It now forwards every word; `rootforge_desktop_mode.sh` still validates them.
+- `docs/DESKTOP_MODE.md` phone steps: the Termux command must exist before the card's buttons work; the button is **Set up <edition>**, not "Set up environment".
+- Tests: 3 new shell checks; the edition check failed on the old wrapper. `bash tests/run-tests.sh` 1113/0, `bash tests/lint.sh` clean. Not run on a phone.
+
 ### Wireless debugging pairing on the desktop client (2026-12-16)
 - Devices gets a desktop-only **Wireless debugging** card: **Pair** runs `adb pair <ip:port> <code>` and **Connect** runs `adb connect <ip:port>` with the host's adb, then refreshes Devices. Addresses and the six-digit code are checked before anything runs; the code is masked in the log and in adb's echoed output, never saved, and cleared after each try. Idea from Bugjaeger's wireless pairing. The Android app does not pair another phone over Wi-Fi yet (that needs ADB's TLS pairing protocol in the app's own client).
 - `:core` `WirelessAdb`; `WirelessAdbTest` 6/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run against a phone.
