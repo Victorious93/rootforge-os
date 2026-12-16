@@ -7,6 +7,9 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Wireless debugging pairing on the desktop client (2026-12-16)
+- Devices gets a desktop-only **Wireless debugging** card: **Pair** runs `adb pair <ip:port> <code>` and **Connect** runs `adb connect <ip:port>` with the host's adb, then refreshes Devices. Addresses and the six-digit code are checked before anything runs; the code is masked in the log and in adb's echoed output, never saved, and cleared after each try. Idea from Bugjaeger's wireless pairing. The Android app does not pair another phone over Wi-Fi yet (that needs ADB's TLS pairing protocol in the app's own client).
+- `:core` `WirelessAdb`; `WirelessAdbTest` 6/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run against a phone.
 ### Linux desktop editions for Desktop mode (2026-12-16)
 - `setup_desktop_mode.sh --edition xfce|lxqt|mate` installs XFCE (default), LXQt or MATE in the RootForge rootfs and remembers the choice; `rootforge_desktop_mode.sh start` opens the matching session. The Android Desktop mode card gets an edition picker and a **Set up <edition>** button. Only `setup` takes an edition, and only one of the three words; the Termux wrapper and the session script refuse anything else. Idea from Andronix's desktop editions.
 - Tests: 16 new shell checks (unknown edition refused, LXQt install and memory, `--check` uses the remembered edition, the wrapper forwards `setup mate` and refuses `start mate` and `mate;reboot`) and 3 new `DesktopModeTest` rows. `bash tests/run-tests.sh` 1110/0. `:app` / `:desktop` compile left to CI. Package names [Likely] match Debian; not run on a phone.
