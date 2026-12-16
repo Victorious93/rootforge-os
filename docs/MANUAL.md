@@ -237,6 +237,15 @@ Safety stays the same in the usual ways: dry-run stays the default where it alre
 3. Tap **Identify attached** if a card is still empty.
 4. Read the Root plan and the Root wizard. Open the tool you need for that phone. Do not skip the erase line or the typed phrase.
 
+### Support table
+
+Drawer → **Support table** (Android app and desktop client). It shows what RootForge can do for each maker and, once the build catalog is loaded, for each phone model. It is read-only: nothing is fetched or written.
+
+- **Makers** lists every maker in RootForge's brand table with its unlock route (**Unlock site**, **Fastboot unlock** or **No official unlock**), whether a brand Root wizard, fastboot flashing and the MSM / EDL guide apply, and buttons for the official unlock site and firmware page where they exist. A maker whose phone is attached is marked **Attached** and listed first.
+- **Models in the build catalog** appears after you load the catalog on the Dashboard (Download or Import file). Each model (brand, model, codename) shows how many ROMs, recoveries and root builds the catalog lists for it, which recoveries they are, and the maker's unlock route.
+- Search matches maker, model or codename. Up to 60 models are shown at once.
+- A row says what is possible, not that RootForge was tested on that model.
+
 ### Ask
 
 Type a short question such as "adb devices shows nothing" or "how do I unlock the bootloader?".
