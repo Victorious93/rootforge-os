@@ -11,6 +11,7 @@ import ai.rootforge.os.ui.screens.FlashToolsScreen
 import ai.rootforge.os.ui.screens.AskScreen
 import ai.rootforge.os.ui.screens.GuideScreen
 import ai.rootforge.os.ui.screens.GlossaryScreen
+import ai.rootforge.os.ui.screens.SupportScreen
 import ai.rootforge.os.ui.screens.DebloatScreen
 import ai.rootforge.os.ui.screens.LinksScreen
 import ai.rootforge.os.ui.screens.LogsScreen
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Devices
@@ -79,6 +81,7 @@ import kotlinx.coroutines.launch
 enum class Destination(val title: String, val icon: ImageVector) {
     Dashboard("Dashboard", Icons.Filled.Dashboard),
     Devices("Devices", Icons.Filled.Devices),
+    Support("Support table", Icons.Filled.TableChart),
     Ask("Ask", Icons.Filled.QuestionAnswer),
     RootGuide("Root Guide", Icons.AutoMirrored.Filled.MenuBook),
     FlashTools("Flash Tools", Icons.Filled.Build),
@@ -185,6 +188,7 @@ fun RootForgeUi(state: AppUiState, actions: AppActions, startAt: Destination = D
                     Destination.RootGuide -> androidx.compose.runtime.key(guideTarget) { GuideScreen(state, actions, initialPage = guideTarget) }
                     Destination.FlashTools -> FlashToolsScreen(state, actions)
                     Destination.Adb -> AdbScreen(state, actions)
+                    Destination.Support -> SupportScreen(state, actions)
                     Destination.Debloat -> DebloatScreen(state, actions)
                     Destination.Fastboot -> FastbootScreen(state, actions)
                     Destination.Edl -> EdlScreen(state, actions)
