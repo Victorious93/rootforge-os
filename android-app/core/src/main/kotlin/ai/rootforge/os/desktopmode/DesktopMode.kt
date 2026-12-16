@@ -40,6 +40,10 @@ data class DesktopModeView(
     val canLaunch: Boolean = false,
     val needsPin: Boolean = false,
     val transportLabel: String = "",
+    /** What the card calls the companion: "VictorSuite" when it is provably VictorSuite, else "Termux". */
+    val companionLabel: String = "Termux",
+    /** Whether Termux:X11 is installed. Only shown as a hint; Start falls back to VNC without it. */
+    val x11Installed: Boolean = false,
 )
 
 /**
@@ -73,27 +77,35 @@ data class PinnedCompanion(val packageName: String, val certSha256: String) {
 }
 
 object DesktopMode {
-    fun probe(installed: List<CompanionPackage>, pinned: PinnedCompanion?): DesktopModeView {
+    fun probe(
+        installed: List<CompanionPackage>,
+        pinned: PinnedCompanion?,
+        x11Installed: Boolean = false,
+    ): DesktopModeView {
         val found = pick(installed)
         if (found == null) {
             return DesktopModeView(
                 status = DesktopModeStatus.NOT_INSTALLED,
-                headline = "VictorSuite is not installed",
-                body = "Desktop mode needs VictorSuite (package ${VictorSuite.PACKAGE}) on this phone. " +
-                    "Without it this card does nothing; RootForge will not crash. " +
-                    "VictorSuite is a Termux-based Linux environment that can host XFCE over X11.",
+                headline = "Termux is not installed",
+                body = "Desktop mode needs a Termux app (package ${VictorSuite.PACKAGE}) on this phone: " +
+                    "VictorSuite, or any Termux build such as the F-Droid or GitHub release. " +
+                    "Without one this card does nothing; RootForge will not crash.",
+                x11Installed = x11Installed,
             )
         }
+        val label = companionLabel(found)
         val entry = found.exportsDesktopAction || found.exportsRunCommand
         if (!entry) {
             return DesktopModeView(
                 status = DesktopModeStatus.INSTALLED_NO_ENTRYPOINT,
                 packageName = found.packageName,
                 certSha256 = found.certSha256,
-                headline = "VictorSuite cannot start Desktop mode yet",
+                headline = "$label cannot start Desktop mode yet",
                 body = "${found.packageName} is installed, but it does not export the Desktop mode action " +
                     "(${VictorSuite.ACTION_DESKTOP_MODE}) or Termux RUN_COMMAND. " +
-                    "That entrypoint has to be added in VictorSuite. See docs/DESKTOP_MODE.md.",
+                    "Old Termux releases lack RUN_COMMAND: update Termux to a current release. See docs/DESKTOP_MODE.md.",
+                companionLabel = label,
+                x11Installed = x11Installed,
             )
         }
         val pin = pinned
@@ -102,10 +114,13 @@ object DesktopMode {
                 status = DesktopModeStatus.NEEDS_PIN,
                 packageName = found.packageName,
                 certSha256 = found.certSha256,
-                headline = "Confirm this is your VictorSuite",
-                body = "RootForge talks to VictorSuite by package name and signing certificate, not a shared key. " +
+                headline = "Confirm this is your $label",
+                body = "RootForge talks to $label by package name and signing certificate, not a shared key, " +
+                    "so any Termux build you installed yourself works. " +
                     "Pin ${found.packageName} (sha256 ${shortCert(found.certSha256)}) before any command is sent.",
                 needsPin = true,
+                companionLabel = label,
+                x11Installed = x11Installed,
             )
         }
         if (pin.packageName != found.packageName || !pin.certSha256.equals(found.certSha256, ignoreCase = true)) {
@@ -113,10 +128,13 @@ object DesktopMode {
                 status = DesktopModeStatus.CERT_CHANGED,
                 packageName = found.packageName,
                 certSha256 = found.certSha256,
-                headline = "VictorSuite’s signing certificate changed",
+                headline = "$label’s signing certificate changed",
                 body = "The installed ${found.packageName} is not the one you pinned. " +
+                    "Moving between Termux builds (for example F-Droid, GitHub or VictorSuite) changes the certificate. " +
                     "A different app reusing the package name is not trusted. Pin again only if you installed this build.",
                 needsPin = true,
+                companionLabel = label,
+                x11Installed = x11Installed,
             )
         }
         return if (found.exportsDesktopAction) {
@@ -125,10 +143,12 @@ object DesktopMode {
                 packageName = found.packageName,
                 certSha256 = found.certSha256,
                 headline = "Desktop mode is ready",
-                body = "VictorSuite exposes the dedicated Desktop mode action. " +
+                body = "$label exposes the dedicated Desktop mode action. " +
                     "Start opens XFCE on the X11 display (VNC if X11 is down) and launches the RootForge desktop UI and VS Code inside that session.",
                 canLaunch = true,
                 transportLabel = "dedicated action",
+                companionLabel = label,
+                x11Installed = x11Installed,
             )
         } else {
             DesktopModeView(
@@ -136,14 +156,33 @@ object DesktopMode {
                 packageName = found.packageName,
                 certSha256 = found.certSha256,
                 headline = "Desktop mode (via RUN_COMMAND)",
-                body = "VictorSuite does not yet export ${VictorSuite.ACTION_DESKTOP_MODE}. " +
-                    "Until it does, RootForge sends only `rootforge-desktop-mode <start|stop|setup|status>` through Termux RUN_COMMAND — never a free-form shell. " +
-                    "Grant “Run commands in Termux environment”, and set allow-external-apps=true in VictorSuite. See docs/DESKTOP_MODE.md.",
+                body = "RootForge sends only `rootforge-desktop-mode <start|stop|setup|status>` through Termux RUN_COMMAND — never a free-form shell. " +
+                    "This works with VictorSuite or any Termux build. " +
+                    "Grant “Run commands in Termux environment”, and set allow-external-apps=true in ~/.termux/termux.properties. " +
+                    x11Hint(x11Installed) +
+                    "See docs/DESKTOP_MODE.md.",
                 canLaunch = true,
                 transportLabel = "RUN_COMMAND",
+                companionLabel = label,
+                x11Installed = x11Installed,
             )
         }
     }
+
+    /**
+     * "VictorSuite" only when the app proves it (the dedicated action or a VictorSuite package id).
+     * VictorSuite and upstream Termux share `com.termux`, so anything else is "Termux".
+     */
+    fun companionLabel(found: CompanionPackage): String =
+        if (found.exportsDesktopAction || found.packageName.startsWith("ai.victorsuite.")) "VictorSuite" else "Termux"
+
+    private fun x11Hint(x11Installed: Boolean): String =
+        if (x11Installed) {
+            "Termux:X11 is installed for the display. "
+        } else {
+            "Plain Termux needs the Termux:X11 app (${VictorSuite.TERMUX_X11_PACKAGE}) for an X11 display; " +
+                "without it Start falls back to VNC. VictorSuite has its own X server. "
+        }
 
     fun intentFor(view: DesktopModeView, op: DesktopModeOp, display: String = VictorSuite.DEFAULT_DISPLAY): IntentSpec? {
         if (!view.canLaunch || view.packageName.isBlank()) return null

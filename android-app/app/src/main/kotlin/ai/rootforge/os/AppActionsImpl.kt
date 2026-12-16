@@ -289,7 +289,7 @@ class AppActionsImpl(
             .getOrDefault(emptyList())
             .let { DesktopMode.pick(it) }
         if (found == null) {
-            log.warn("VictorSuite is not installed, so there is nothing to pin.")
+            log.warn("No Termux app (VictorSuite or another Termux build) is installed, so there is nothing to pin.")
             app.refreshDesktopMode()
             return
         }

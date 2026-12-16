@@ -7,6 +7,11 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Desktop mode works with any Termux build (2026-12-16)
+- **Why.** The owner runs VictorSuite with the APK but wants Desktop mode to work with any version of Termux. The transport (`com.termux` + `RUN_COMMAND`, trust-on-first-use pin) already allowed any certificate; the card, logs and docs said VictorSuite throughout and never mentioned Termux:X11.
+- **Change.** The card names the companion **Termux** unless the app proves it is VictorSuite (dedicated action or `ai.victorsuite.*` id). It says when moving between F-Droid, GitHub and VictorSuite builds changed the certificate, tells old Termux releases without `RUN_COMMAND` to update, and looks up **Termux:X11** (`com.termux.x11`, new `<queries>` entry) to say whether Start gets an X11 display or falls back to VNC. No change to the pin rule, the command sent, the permissions or signing.
+- Tests: `:core:test` **501/0** (was 494; 7 new `DesktopModeTest` rows), run standalone because this session cannot reach Google's Maven. `:app` was not compiled here (CI `apk` job is the check). The `desktopMode` Paparazzi golden is stale (card text changed; CI does not verify goldens).
+
 ### A tag push makes a draft release only (2026-12-13)
 - **Why.** [Certain] On v0.3.1, `attach-apk` created a *published* release for the tag, and the later `draft: true` ISO/rootfs upload added to that live release, so the half-failed upload was public at once.
 - **Change.** `release.yml` no longer publishes anything. The `release` job now waits for `build-apk` and uploads the ISO, the four rootfs tarballs, the install files and the debug APK to one draft. `attach-apk` only runs when the `release` job did not succeed, and also makes a draft. The owner publishes the draft by hand; that publish fires `fdroid-ping.yml`, so the in-workflow fleet-fdroid ping (which only matters for a published release) is removed from `attach-apk`.

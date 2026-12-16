@@ -15,6 +15,15 @@ class AndroidCompanionLookup(private val packageManager: PackageManager) {
         runCatching { inspect(pkg) }.getOrNull()
     }
 
+    /** Termux:X11 is optional; a lookup failure reads as "not installed". */
+    fun x11Installed(): Boolean = runCatching { packageInfoPlain(VictorSuite.TERMUX_X11_PACKAGE) != null }.getOrDefault(false)
+
+    private fun packageInfoPlain(pkg: String): PackageInfo? = try {
+        packageManager.getPackageInfo(pkg, 0)
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
+
     private fun inspect(pkg: String): CompanionPackage? {
         val info = packageInfo(pkg) ?: return null
         val cert = signingCertHashes(info) ?: ""

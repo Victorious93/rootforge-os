@@ -2,7 +2,7 @@
 # RootForge OS — Desktop mode session (XFCE on X11, VNC fallback)
 # Victorious Framework | Origin Source Labs
 #
-# Starts, stops or reports the graphical session that VictorSuite hosts.
+# Starts, stops or reports the graphical session that VictorSuite or Termux hosts.
 # Called from the Termux wrapper `rootforge-desktop-mode` or directly inside
 # the Debian rootfs.
 #
