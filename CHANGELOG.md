@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### MediaTek through mtkclient on the desktop client (2026-12-16)
+- MSM / EDL gets a desktop-only **MediaTek (mtkclient)** card: **Read partition table** (`mtk printgpt`) and **Back up to library** (`mtk r <partition> <file>`, saved as `mtk-<partition>-<time>.img`). Read-only on the phone; write, erase and unlock are left to mtkclient. mtkclient (GPL-3.0) is the owner's own install and none of its code is copied; missing `mtk` gets an install hint.
+- `:core` `MtkClient` (fixed argument lists, partition-name check, `printgpt` parsing [Likely] matches mtkclient's output format; the raw output is always logged). `MtkClientTest` 5/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run against a MediaTek phone.
+
 ### Support table (2026-12-16)
 - New **Support table** drawer screen (Android app and desktop client): every maker in `BrandCatalog` with its unlock route (unlock site, fastboot unlock, or none), Root wizard, fastboot flashing and MSM / EDL guide, plus official unlock and firmware buttons; and, with the build catalog loaded, one row per model (brand + codename) with its ROM, recovery and root counts. Idea from Chimera's model coverage list; built only from RootForge's own tables. Read-only.
 - `:core` `SupportMatrix` (`brands`, `models`, `brandFor`, filters). Tests: `SupportMatrixTest` 6/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run on a phone.

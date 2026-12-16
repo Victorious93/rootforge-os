@@ -222,6 +222,14 @@ class AppActionsImpl(
         app.approvals.answer(id, approve, typed)
     }
 
+    override fun mtkPrintGpt(then: (List<String>) -> Unit) {
+        log.info("MediaTek support through mtkclient runs in the RootForge desktop app.")
+    }
+
+    override fun mtkBackupPartition(partition: String) {
+        log.info("MediaTek support through mtkclient runs in the RootForge desktop app.")
+    }
+
     override fun scanUsb() = controller.scanUsb()
     override fun adbDeviceCheck() { scope.launch { controller.adbDeviceCheck() } }
     override fun adbListPackages(thirdPartyOnly: Boolean) { scope.launch { controller.adbListPackages(thirdPartyOnly) } }

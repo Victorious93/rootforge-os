@@ -49,6 +49,8 @@ data class AppUiState(
     val terminalApp: String = "",
     /** True where RootForge can launch another app (Android). Desktop has no hand-off. */
     val terminalHandoff: Boolean = false,
+    /** True on the desktop client, which can run the owner's mtkclient for MediaTek phones. */
+    val mtkClient: Boolean = false,
     /**
      * VictorSuite Desktop mode. Null on the desktop client (hidden). On Android this is
      * always set, including the "not installed" hint, so a missing companion never crashes.
@@ -156,6 +158,12 @@ interface AppActions {
 
     fun answerApproval(id: Long, approve: Boolean, typed: String)
 
+    /** Desktop: `mtk printgpt` (read-only). [then] gets the partition names. Android: logs that it is desktop-only. */
+    fun mtkPrintGpt(then: (List<String>) -> Unit)
+
+    /** Desktop: `mtk r <partition>` into the library (read-only on the phone). */
+    fun mtkBackupPartition(partition: String)
+
     fun scanUsb()
     fun adbDeviceCheck()
     fun adbListPackages(thirdPartyOnly: Boolean)
@@ -255,6 +263,8 @@ object NoopActions : AppActions {
     override fun installCustomRecovery(probe: RecoveryProbe, file: LibraryFile, dryRun: Boolean, publishedMd5: String?, publishedSha256: String?) = Unit
     override fun rebootCustomRecovery(probe: RecoveryProbe) = Unit
     override fun answerApproval(id: Long, approve: Boolean, typed: String) = Unit
+    override fun mtkPrintGpt(then: (List<String>) -> Unit) = Unit
+    override fun mtkBackupPartition(partition: String) = Unit
     override fun scanUsb() = Unit
     override fun adbDeviceCheck() = Unit
     override fun adbListPackages(thirdPartyOnly: Boolean) = Unit
