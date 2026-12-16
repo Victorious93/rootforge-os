@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Support table (2026-12-16)
+- New **Support table** drawer screen (Android app and desktop client): every maker in `BrandCatalog` with its unlock route (unlock site, fastboot unlock, or none), Root wizard, fastboot flashing and MSM / EDL guide, plus official unlock and firmware buttons; and, with the build catalog loaded, one row per model (brand + codename) with its ROM, recovery and root counts. Idea from Chimera's model coverage list; built only from RootForge's own tables. Read-only.
+- `:core` `SupportMatrix` (`brands`, `models`, `brandFor`, filters). Tests: `SupportMatrixTest` 6/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run on a phone.
+
 ### Debloater (2026-12-16)
 - New **Debloat** drawer screen (Android app and desktop client) for the USB target: scan, then remove (`pm uninstall -k --user 0`), disable (`pm disable-user --user 0`) or restore (`cmd package install-existing --user 0` + `pm enable --user 0`) preinstalled apps. Idea from Universal Android Debloater; the list (`:core` `DebloatCatalog`, 38 entries in four levels) is RootForge's own and nothing is copied from UAD (GPL-3.0; `:core` is Apache-2.0).
 - Gates: only listed packages, never a typed name; a fixed never-remove set; expert rows hidden unless asked for; unsafe rows never removed; one failing check refuses the whole plan; dry run by default; typed `REMOVE APPS` for remove and disable; the ADB session (Android) or `adb -s` serial (desktop) is captured before the confirm dialog.
