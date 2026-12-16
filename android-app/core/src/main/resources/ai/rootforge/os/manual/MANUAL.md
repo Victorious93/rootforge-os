@@ -295,6 +295,10 @@ There is **no setting** that turns the sidecar check or the typed phrase off.
 The log says `Refused: …`. Unknown is treated as unsafe.
 :::
 
+**Live mirror (desktop client only, Flash Tools → ADB)**
+
+The desktop client has a **Live mirror** card. **Open mirror window** starts [scrcpy](https://github.com/Genymobile/scrcpy) for the connected target, with `--serial <target> --max-size 1280` and the same `adb` RootForge uses, so you can see and control the phone in a window. scrcpy is a separate program you install yourself (for example `sudo apt install scrcpy`, Homebrew, or the Windows release); RootForge ships none of it and says how to get it when it is missing. Close the window to stop. The Android app does not mirror another phone yet.
+
 ### ADB
 
 ![ADB](../android-app/screenshots/ai.rootforge.os.ui_ScreenshotTest_adb.png)
