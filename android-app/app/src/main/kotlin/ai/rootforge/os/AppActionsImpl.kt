@@ -326,12 +326,12 @@ class AppActionsImpl(
         app.refreshDesktopMode()
     }
 
-    override fun launchDesktopMode(op: DesktopModeOp) {
+    override fun launchDesktopMode(op: DesktopModeOp, edition: ai.rootforge.os.desktopmode.DesktopEdition?) {
         val view = runCatching { app.desktopMode.value }.getOrElse {
             log.warn("Desktop mode is unavailable: ${it.message}")
             return
         }
-        val spec = DesktopMode.intentFor(view, op)
+        val spec = DesktopMode.intentFor(view, op, edition = edition)
         if (spec == null) {
             log.warn(view.body)
             return

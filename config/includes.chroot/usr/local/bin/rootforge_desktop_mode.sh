@@ -23,16 +23,23 @@ set -euo pipefail
 
 DISPLAY_NUM="${ROOTFORGE_X11_DISPLAY:-:0}"
 X11_SOCKET_DIR="${ROOTFORGE_X11_SOCKET_DIR:-/tmp/.X11-unix}"
-SESSION_BIN="${ROOTFORGE_DESKTOP_SESSION_BIN:-xfce4-session}"
 VNC_DISPLAY="${ROOTFORGE_VNC_DISPLAY:-:1}"
 ROOTFORGE_HOME="${ROOTFORGE_HOME:-$HOME/rootforge}"
 RUN_DIR="${ROOTFORGE_DESKTOP_MODE_STATE:-$ROOTFORGE_HOME/desktop-mode}"
+# setup_desktop_mode.sh remembers the edition it installed; XFCE when none is recorded.
+case "$(cat "$RUN_DIR/edition" 2>/dev/null || true)" in
+  lxqt) DEFAULT_SESSION="startlxqt" ;;
+  mate) DEFAULT_SESSION="mate-session" ;;
+  *) DEFAULT_SESSION="xfce4-session" ;;
+esac
+SESSION_BIN="${ROOTFORGE_DESKTOP_SESSION_BIN:-$DEFAULT_SESSION}"
 PID_FILE="$RUN_DIR/session.pid"
 
 log() { printf '[desktop-mode] %s\n' "$*"; }
 die() { log "ERROR: $*" >&2; exit 1; }
 
 op="${1:-}"
+edition="${2:-}"
 case "$op" in
   start|stop|setup|status) ;;
   -h|--help)
@@ -42,6 +49,11 @@ case "$op" in
   *)
     die "Unknown argument: ${op:-<(none)>} (expected start, stop, setup, status)"
     ;;
+esac
+case "$edition" in
+  "") ;;
+  xfce|lxqt|mate) [ "$op" = setup ] || die "An edition is only taken with setup" ;;
+  *) die "Unknown edition: $edition (expected xfce, lxqt or mate)" ;;
 esac
 
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -55,6 +67,9 @@ setup_now() {
   local setup
   setup="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/setup_desktop_mode.sh"
   [ -x "$setup" ] || die "setup_desktop_mode.sh is not next to this launcher"
+  if [ -n "$edition" ]; then
+    exec "$setup" --edition "$edition"
+  fi
   exec "$setup"
 }
 
