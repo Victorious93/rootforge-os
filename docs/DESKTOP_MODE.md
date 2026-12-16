@@ -178,8 +178,14 @@ Existing `rootforge_desktop.sh` (XFCE against Termux:X11 only) is unchanged.
    → allow “Run commands in Termux environment” if Android asks.
 4. In the Termux app, set `allow-external-apps=true` in `~/.termux/termux.properties`
    and start its X11 path (internal or Termux:X11).
-5. Install a RootForge Debian rootfs (PRoot or chroot). Inside it run
-   `setup_desktop_mode.sh`, or tap **Set up environment**.
+5. Install a RootForge Debian rootfs (PRoot or chroot). The card's buttons call
+   `rootforge-desktop-mode` in the Termux app, so that command must exist first. In Termux,
+   from a git clone of this repository:
+   `cp termux/desktop-mode-entry.sh $PREFIX/bin/rootforge-desktop-mode && chmod +x $PREFIX/bin/rootforge-desktop-mode`.
+   (Or, inside the rootfs, `ROOTFORGE_TERMUX_PREFIX=<Termux prefix> setup_desktop_mode.sh` writes a
+   built-in copy, if that path is visible from the rootfs.) Then pick an edition and tap
+   **Set up XFCE** / **Set up LXQt** / **Set up MATE**, or run `setup_desktop_mode.sh --edition …`
+   inside the rootfs.
 6. Tap **Start desktop**. The Termux app should open a session running
    `rootforge-desktop-mode start`. XFCE appears on the X11 view; VS Code
    and RootForge’s desktop UI start if those binaries were installed.
