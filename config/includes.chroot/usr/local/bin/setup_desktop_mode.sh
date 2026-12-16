@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RootForge OS — Desktop mode environment (XFCE, X11/VNC, VS Code, RootForge desktop)
+# RootForge OS — Desktop mode environment (XFCE, LXQt or MATE; X11/VNC, VS Code, RootForge desktop)
 # Victorious Framework | Origin Source Labs
 #
 # Idempotent installer for the Linux desktop that VictorSuite or Termux hosts. Run it
@@ -7,8 +7,9 @@
 # never talks to Android PackageManager.
 #
 # Usage:
-#   setup_desktop_mode.sh            install missing pieces, print progress
-#   setup_desktop_mode.sh --check    report what is present, change nothing
+#   setup_desktop_mode.sh                  install missing pieces, print progress
+#   setup_desktop_mode.sh --edition lxqt   pick the desktop: xfce (default), lxqt or mate
+#   setup_desktop_mode.sh --check          report what is present, change nothing
 #   setup_desktop_mode.sh --help
 #
 # Optional:
@@ -28,11 +29,12 @@ ROOTFORGE_HOME="${ROOTFORGE_HOME:-$HOME/rootforge}"
 STATE_DIR="${ROOTFORGE_DESKTOP_MODE_STATE:-$ROOTFORGE_HOME/desktop-mode}"
 APT_GET="${ROOTFORGE_APT_GET:-apt-get}"
 TERMUX_PREFIX="${ROOTFORGE_TERMUX_PREFIX:-}"
-SESSION_BIN="${ROOTFORGE_DESKTOP_SESSION_BIN:-xfce4-session}"
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 LAUNCHER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/rootforge_desktop_mode.sh"
 
 XFCE_PACKAGES=(xfce4 xfce4-session xfce4-terminal dbus-x11 x11-xserver-utils)
+LXQT_PACKAGES=(lxqt-core qterminal dbus-x11 x11-xserver-utils)
+MATE_PACKAGES=(mate-desktop-environment-core mate-terminal dbus-x11 x11-xserver-utils)
 VNC_PACKAGES=(tigervnc-standalone-server tigervnc-common)
 BROWSER_PACKAGES=(firefox-esr)
 
@@ -61,26 +63,51 @@ apt_install() {
   done
 }
 
+# The edition last installed is remembered in $STATE_DIR/edition so `start` opens it.
+EDITION=""
 CHECK_ONLY=0
-case "${1:-}" in
-  --check) CHECK_ONLY=1 ;;
-  -h|--help) usage; exit 0 ;;
-  ""|--install) ;;
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --check) CHECK_ONLY=1 ;;
+    -h|--help) usage; exit 0 ;;
+    --install) ;;
+    --edition)
+      [ $# -ge 2 ] || { log "ERROR: --edition needs xfce, lxqt or mate"; exit 1; }
+      EDITION="$2"
+      shift
+      ;;
+    *)
+      log "ERROR: unknown argument: $1 (expected --check, --install, --edition)"
+      usage >&2
+      exit 1
+      ;;
+  esac
+  shift
+done
+if [ -z "$EDITION" ]; then
+  EDITION="$(cat "$STATE_DIR/edition" 2>/dev/null || true)"
+  EDITION="${EDITION:-xfce}"
+fi
+case "$EDITION" in
+  xfce) EDITION_LABEL="XFCE"; DEFAULT_SESSION="xfce4-session"; EDITION_PACKAGES=("${XFCE_PACKAGES[@]}") ;;
+  lxqt) EDITION_LABEL="LXQt"; DEFAULT_SESSION="startlxqt"; EDITION_PACKAGES=("${LXQT_PACKAGES[@]}") ;;
+  mate) EDITION_LABEL="MATE"; DEFAULT_SESSION="mate-session"; EDITION_PACKAGES=("${MATE_PACKAGES[@]}") ;;
   *)
-    log "ERROR: unknown argument: $1 (expected --check, --install)"
-    usage >&2
+    log "ERROR: unknown edition: $EDITION (expected xfce, lxqt or mate)"
     exit 1
     ;;
 esac
+SESSION_BIN="${ROOTFORGE_DESKTOP_SESSION_BIN:-$DEFAULT_SESSION}"
 
 report() {
   echo "Desktop mode readiness"
   echo "======================"
   printf '  %-22s %s\n' "state dir" "$STATE_DIR"
+  printf '  %-22s %s\n' "edition" "$EDITION_LABEL"
   if have "$SESSION_BIN"; then
-    printf '  %-22s %s\n' "xfce4-session" "$(command -v "$SESSION_BIN")"
+    printf '  %-22s %s\n' "$SESSION_BIN" "$(command -v "$SESSION_BIN")"
   else
-    printf '  %-22s %s\n' "xfce4-session" "missing — run: $SELF"
+    printf '  %-22s %s\n' "$SESSION_BIN" "missing — run: $SELF --edition $EDITION"
   fi
   if have Xvnc || have vncserver; then
     printf '  %-22s %s\n' "VNC server" "$(command -v vncserver 2>/dev/null || command -v Xvnc)"
@@ -122,15 +149,16 @@ fi
 
 mkdir -p "$STATE_DIR" "$ROOTFORGE_HOME/logs" "$HOME/.config/autostart" "$HOME/.local/bin"
 
-log "progress 1/5 — XFCE desktop"
-if stage_done xfce || have "$SESSION_BIN"; then
-  log "XFCE already present — skipping apt"
-  stage_done xfce || mark_done xfce
+log "progress 1/5 — $EDITION_LABEL desktop"
+if have "$SESSION_BIN"; then
+  log "$EDITION_LABEL already present — skipping apt"
+  stage_done "$EDITION" || mark_done "$EDITION"
 else
-  apt_install "${XFCE_PACKAGES[@]}"
+  apt_install "${EDITION_PACKAGES[@]}"
   have "$SESSION_BIN" || { log "ERROR: $SESSION_BIN still missing after apt"; exit 1; }
-  mark_done xfce
+  mark_done "$EDITION"
 fi
+printf '%s\n' "$EDITION" > "$STATE_DIR/edition"
 
 log "progress 2/5 — VNC fallback (tigervnc)"
 if stage_done vnc || have vncserver || have Xvnc; then

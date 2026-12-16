@@ -203,4 +203,32 @@ class DesktopModeTest {
         assertEquals(DesktopModeStatus.INSTALLED_NO_ENTRYPOINT, view.status)
         assertTrue(view.body.contains("update Termux"))
     }
+
+    @Test
+    fun editionGoesOnlyWithSetup() {
+        val pkg = CompanionPackage("com.termux", "01".repeat(32), exportsRunCommand = true, exportsDesktopAction = false)
+        val view = DesktopMode.probe(listOf(pkg), PinnedCompanion("com.termux", "01".repeat(32)))
+        val setup = DesktopMode.intentFor(view, DesktopModeOp.SETUP, edition = DesktopEdition.LXQT)!!
+        assertTrue(setup.stringArrayExtras[VictorSuite.EXTRA_ARGUMENTS]!![1].contains("rootforge-desktop-mode setup lxqt "))
+        val start = DesktopMode.intentFor(view, DesktopModeOp.START, edition = DesktopEdition.LXQT)!!
+        val line = start.stringArrayExtras[VictorSuite.EXTRA_ARGUMENTS]!![1]
+        assertTrue(line.contains("rootforge-desktop-mode start "))
+        assertFalse(line.contains("lxqt"))
+    }
+
+    @Test
+    fun dedicatedSetupCarriesTheEdition() {
+        val spec = DesktopMode.dedicatedIntent("com.termux", DesktopModeOp.SETUP, edition = DesktopEdition.MATE)
+        assertEquals("mate", spec.stringExtras[VictorSuite.EXTRA_EDITION])
+        val stop = DesktopMode.dedicatedIntent("com.termux", DesktopModeOp.STOP, edition = DesktopEdition.MATE)
+        assertFalse(stop.stringExtras.containsKey(VictorSuite.EXTRA_EDITION))
+    }
+
+    @Test
+    fun editionTokensAreFixedWords() {
+        DesktopEdition.entries.forEach { assertTrue(it.wire.matches(Regex("[a-z]+"))) }
+        assertEquals(DesktopEdition.XFCE, DesktopEdition.fromWire("xfce"))
+        assertNull(DesktopEdition.fromWire("kde"))
+        assertEquals(listOf("xfce", "lxqt", "mate"), DesktopEdition.entries.map { it.wire })
+    }
 }

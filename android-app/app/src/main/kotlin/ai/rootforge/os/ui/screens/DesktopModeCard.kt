@@ -1,11 +1,13 @@
 package ai.rootforge.os.ui.screens
 
+import ai.rootforge.os.desktopmode.DesktopEdition
 import ai.rootforge.os.desktopmode.DesktopModeStatus
 import ai.rootforge.os.desktopmode.DesktopModeView
 import ai.rootforge.os.desktopmode.DesktopModeOp
 import ai.rootforge.os.ui.ActionButton
 import ai.rootforge.os.ui.ActionKind
 import ai.rootforge.os.ui.AppActions
+import ai.rootforge.os.ui.DropdownField
 import ai.rootforge.os.ui.ForgeCard
 import ai.rootforge.os.ui.NoticeCard
 import ai.rootforge.os.ui.StatusPill
@@ -19,6 +21,10 @@ import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 
 /**
@@ -29,7 +35,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun DesktopModeCard(view: DesktopModeView?, actions: AppActions) {
     if (view == null) return
-    ForgeCard("Desktop mode", "XFCE on this phone via VictorSuite or any Termux build, with RootForge’s desktop UI and VS Code", Icons.Filled.DesktopWindows) {
+    var edition by rememberSaveable { mutableStateOf(DesktopEdition.XFCE) }
+    ForgeCard("Desktop mode", "A Linux desktop (XFCE, LXQt or MATE) on this phone via VictorSuite or any Termux build, with RootForge’s desktop UI and VS Code", Icons.Filled.DesktopWindows) {
         StatusPill(statusLabel(view.status), statusColor(view.status))
         Text(view.headline, style = MaterialTheme.typography.titleSmall)
         Text(view.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -44,13 +51,22 @@ fun DesktopModeCard(view: DesktopModeView?, actions: AppActions) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (view.canLaunch) {
+            DropdownField(
+                label = "Linux desktop edition",
+                options = DesktopEdition.entries,
+                selected = edition,
+                optionLabel = { "${it.label}: ${it.note}" },
+                onSelect = { edition = it },
+            )
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (view.needsPin) {
                 ActionButton("Pin this ${view.companionLabel}", kind = ActionKind.Primary) { actions.pinVictorSuite() }
             }
             if (view.canLaunch) {
                 ActionButton("Start desktop", kind = ActionKind.Primary) { actions.launchDesktopMode(DesktopModeOp.START) }
-                ActionButton("Set up environment", kind = ActionKind.Outline) { actions.launchDesktopMode(DesktopModeOp.SETUP) }
+                ActionButton("Set up ${edition.label}", kind = ActionKind.Outline) { actions.launchDesktopMode(DesktopModeOp.SETUP, edition) }
                 ActionButton("Status", kind = ActionKind.Outline) { actions.launchDesktopMode(DesktopModeOp.STATUS) }
                 ActionButton("Stop", kind = ActionKind.Outline) { actions.launchDesktopMode(DesktopModeOp.STOP) }
             }
