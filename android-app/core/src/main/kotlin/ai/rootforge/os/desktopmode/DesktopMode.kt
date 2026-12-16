@@ -184,29 +184,42 @@ object DesktopMode {
                 "without it Start falls back to VNC. VictorSuite has its own X server. "
         }
 
-    fun intentFor(view: DesktopModeView, op: DesktopModeOp, display: String = VictorSuite.DEFAULT_DISPLAY): IntentSpec? {
+    /** [edition] only applies to [DesktopModeOp.SETUP]; it is ignored for every other operation. */
+    fun intentFor(
+        view: DesktopModeView,
+        op: DesktopModeOp,
+        display: String = VictorSuite.DEFAULT_DISPLAY,
+        edition: DesktopEdition? = null,
+    ): IntentSpec? {
         if (!view.canLaunch || view.packageName.isBlank()) return null
+        val ed = edition.takeIf { op == DesktopModeOp.SETUP }
         return when (view.status) {
-            DesktopModeStatus.READY_DEDICATED -> dedicatedIntent(view.packageName, op, display)
-            DesktopModeStatus.READY_RUN_COMMAND -> runCommandIntent(view.packageName, op)
+            DesktopModeStatus.READY_DEDICATED -> dedicatedIntent(view.packageName, op, display, ed)
+            DesktopModeStatus.READY_RUN_COMMAND -> runCommandIntent(view.packageName, op, ed)
             else -> null
         }
     }
 
-    fun dedicatedIntent(packageName: String, op: DesktopModeOp, display: String = VictorSuite.DEFAULT_DISPLAY): IntentSpec =
+    fun dedicatedIntent(
+        packageName: String,
+        op: DesktopModeOp,
+        display: String = VictorSuite.DEFAULT_DISPLAY,
+        edition: DesktopEdition? = null,
+    ): IntentSpec =
         IntentSpec(
             packageName = packageName,
             action = VictorSuite.ACTION_DESKTOP_MODE,
             className = VictorSuite.SERVICE_DESKTOP_MODE,
             isService = true,
             permission = VictorSuite.PERMISSION_DESKTOP_MODE,
-            stringExtras = mapOf(
-                VictorSuite.EXTRA_OPERATION to op.wire,
-                VictorSuite.EXTRA_DISPLAY to display,
-            ),
+            stringExtras = buildMap {
+                put(VictorSuite.EXTRA_OPERATION, op.wire)
+                put(VictorSuite.EXTRA_DISPLAY, display)
+                if (edition != null && op == DesktopModeOp.SETUP) put(VictorSuite.EXTRA_EDITION, edition.wire)
+            },
         )
 
-    fun runCommandIntent(packageName: String, op: DesktopModeOp): IntentSpec =
+    fun runCommandIntent(packageName: String, op: DesktopModeOp, edition: DesktopEdition? = null): IntentSpec =
         IntentSpec(
             packageName = packageName,
             action = VictorSuite.RUN_COMMAND_ACTION,
@@ -220,16 +233,20 @@ object DesktopMode {
                 VictorSuite.EXTRA_SESSION_ACTION to "0",
             ),
             stringArrayExtras = mapOf(
-                VictorSuite.EXTRA_ARGUMENTS to listOf("-lc", runCommandLine(op)),
+                VictorSuite.EXTRA_ARGUMENTS to listOf("-lc", runCommandLine(op, edition)),
             ),
             booleanExtras = mapOf(VictorSuite.EXTRA_BACKGROUND to false),
         )
 
     /** Fixed command line. The UI never interpolates user text into this. */
-    fun runCommandLine(op: DesktopModeOp): String =
-        "command -v ${VictorSuite.ENTRY_COMMAND} >/dev/null && exec ${VictorSuite.ENTRY_COMMAND} ${op.wire} || " +
+    fun runCommandLine(op: DesktopModeOp, edition: DesktopEdition? = null): String =
+        "command -v ${VictorSuite.ENTRY_COMMAND} >/dev/null && exec ${VictorSuite.ENTRY_COMMAND} ${opWords(op, edition)} || " +
             "{ echo 'rootforge-desktop-mode is not on PATH. Inside the Debian rootfs run setup_desktop_mode.sh, " +
             "or install the Termux wrapper from the RootForge tree.'; exit 1; }"
+
+    /** The words after the command: the operation, and for setup only, an edition token from the enum. */
+    fun opWords(op: DesktopModeOp, edition: DesktopEdition?): String =
+        if (op == DesktopModeOp.SETUP && edition != null) "${op.wire} ${edition.wire}" else op.wire
 
     fun pick(installed: List<CompanionPackage>): CompanionPackage? {
         val byName = installed.associateBy { it.packageName }

@@ -191,7 +191,7 @@ interface AppActions {
     fun pinVictorSuite()
 
     /** Sends the documented Desktop-mode intent. No-op when the companion is not ready. */
-    fun launchDesktopMode(op: DesktopModeOp)
+    fun launchDesktopMode(op: DesktopModeOp, edition: ai.rootforge.os.desktopmode.DesktopEdition? = null)
 
     fun resetAdbKey()
     fun approveController(caller: CallerIdentity)
@@ -277,7 +277,7 @@ object NoopActions : AppActions {
     override fun setTerminalApp(packageName: String) = Unit
     override fun openTerminalApp() = Unit
     override fun pinVictorSuite() = Unit
-    override fun launchDesktopMode(op: DesktopModeOp) = Unit
+    override fun launchDesktopMode(op: DesktopModeOp, edition: ai.rootforge.os.desktopmode.DesktopEdition?) = Unit
     override fun resetAdbKey() = Unit
     override fun approveController(caller: CallerIdentity) = Unit
     override fun dismissController(caller: CallerIdentity) = Unit

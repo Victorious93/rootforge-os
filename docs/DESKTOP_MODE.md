@@ -33,6 +33,18 @@ supported yet: update Termux”). What changed:
 - `allow-external-apps=true` in `~/.termux/termux.properties` is required on
   every Termux build, not only VictorSuite.
 
+## Linux desktop editions (2026-12-16)
+
+`setup_desktop_mode.sh --edition xfce|lxqt|mate` installs one desktop inside the RootForge
+rootfs (`xfce4` / `lxqt-core` / `mate-desktop-environment-core`, plus a terminal and
+`dbus-x11`). The edition is stored in `$ROOTFORGE_DESKTOP_MODE_STATE/edition`, and
+`rootforge_desktop_mode.sh start` opens `xfce4-session`, `startlxqt` or `mate-session` to
+match. The card's edition picker sends `rootforge-desktop-mode setup <edition>`; the
+Termux wrapper and the session script accept an edition word only with `setup`, and only
+one of those three. The dedicated action carries it as `ai.victorsuite.extra.EDITION`.
+Idea from Andronix's desktop editions; RootForge keeps one Debian rootfs rather than
+several distros, so every edition has the RootForge tools.
+
 ## What RootForge does today
 
 On Android, Dashboard shows a **Desktop mode** card:

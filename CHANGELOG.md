@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Linux desktop editions for Desktop mode (2026-12-16)
+- `setup_desktop_mode.sh --edition xfce|lxqt|mate` installs XFCE (default), LXQt or MATE in the RootForge rootfs and remembers the choice; `rootforge_desktop_mode.sh start` opens the matching session. The Android Desktop mode card gets an edition picker and a **Set up <edition>** button. Only `setup` takes an edition, and only one of the three words; the Termux wrapper and the session script refuse anything else. Idea from Andronix's desktop editions.
+- Tests: 16 new shell checks (unknown edition refused, LXQt install and memory, `--check` uses the remembered edition, the wrapper forwards `setup mate` and refuses `start mate` and `mate;reboot`) and 3 new `DesktopModeTest` rows. `bash tests/run-tests.sh` 1110/0. `:app` / `:desktop` compile left to CI. Package names [Likely] match Debian; not run on a phone.
+
 ### Screen recording (2026-12-16)
 - Flash Tools → ADB → Screen gets **Record screen** (Android app and desktop client): `screenrecord --time-limit <1..180> /sdcard/Download/rf-screenrecord.mp4` on the target, then the MP4 is pulled into the library with a timestamped name and removed from the target. Idea from Bugjaeger. Only the typed number reaches the command, and only after a range check. Live mirroring is not part of this change.
 - `:core` `ScreenRecord`; `ScreenRecordTest` 4/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run on a phone.
