@@ -153,7 +153,7 @@ class RootForgeApp : Application(), FleetThemeHost {
 
     fun refreshDesktopMode() {
         val view = runCatching {
-            DesktopMode.probe(companionLookup.installed(), settings.victorSuitePin)
+            DesktopMode.probe(companionLookup.installed(), settings.victorSuitePin, companionLookup.x11Installed())
         }.getOrElse { DesktopMode.probe(emptyList(), settings.victorSuitePin) }
         desktopMode.value = view
     }

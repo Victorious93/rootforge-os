@@ -143,4 +143,64 @@ class DesktopModeTest {
         assertTrue(line.contains("exec rootforge-desktop-mode stop"))
         assertNotNull(DesktopMode.dedicatedIntent(VictorSuite.PACKAGE, DesktopModeOp.STOP))
     }
+
+    @Test
+    fun notInstalledNamesAnyTermuxBuild() {
+        val view = DesktopMode.probe(emptyList(), null)
+        assertEquals("Termux is not installed", view.headline)
+        assertTrue(view.body.contains("any Termux build"))
+        assertTrue(view.body.contains("VictorSuite"))
+    }
+
+    @Test
+    fun plainTermuxIsLabelledTermuxAndVictorSuiteOnlyWhenProven() {
+        val termux = CompanionPackage("com.termux", "cd".repeat(32), exportsRunCommand = true, exportsDesktopAction = false)
+        val victor = CompanionPackage("com.termux", "cd".repeat(32), exportsRunCommand = true, exportsDesktopAction = true)
+        val victorId = CompanionPackage("ai.victorsuite.app", "cd".repeat(32), exportsRunCommand = true, exportsDesktopAction = false)
+        assertEquals("Termux", DesktopMode.companionLabel(termux))
+        assertEquals("VictorSuite", DesktopMode.companionLabel(victor))
+        assertEquals("VictorSuite", DesktopMode.companionLabel(victorId))
+        assertEquals("Confirm this is your Termux", DesktopMode.probe(listOf(termux), null).headline)
+    }
+
+    @Test
+    fun anyTermuxCertificateWorksOncePinned() {
+        // F-Droid, GitHub and VictorSuite builds are signed with different keys; the pin is trust-on-first-use.
+        for (cert in listOf("01".repeat(32), "fe".repeat(32), "7a".repeat(32))) {
+            val pkg = CompanionPackage("com.termux", cert, exportsRunCommand = true, exportsDesktopAction = false)
+            val view = DesktopMode.probe(listOf(pkg), PinnedCompanion("com.termux", cert))
+            assertEquals(DesktopModeStatus.READY_RUN_COMMAND, view.status)
+            assertTrue(view.canLaunch)
+            assertNotNull(DesktopMode.intentFor(view, DesktopModeOp.START))
+        }
+    }
+
+    @Test
+    fun switchingTermuxBuildsAsksForANewPin() {
+        val pkg = CompanionPackage("com.termux", "01".repeat(32), exportsRunCommand = true, exportsDesktopAction = false)
+        val view = DesktopMode.probe(listOf(pkg), PinnedCompanion("com.termux", "fe".repeat(32)))
+        assertEquals(DesktopModeStatus.CERT_CHANGED, view.status)
+        assertTrue(view.body.contains("Moving between Termux builds"))
+        assertFalse(view.canLaunch)
+    }
+
+    @Test
+    fun x11HintFollowsTermuxX11() {
+        val pkg = CompanionPackage("com.termux", "01".repeat(32), exportsRunCommand = true, exportsDesktopAction = false)
+        val pin = PinnedCompanion("com.termux", "01".repeat(32))
+        val without = DesktopMode.probe(listOf(pkg), pin, x11Installed = false)
+        val with = DesktopMode.probe(listOf(pkg), pin, x11Installed = true)
+        assertTrue(without.body.contains(VictorSuite.TERMUX_X11_PACKAGE))
+        assertTrue(without.body.contains("falls back to VNC"))
+        assertFalse(with.body.contains("falls back to VNC"))
+        assertTrue(with.x11Installed)
+    }
+
+    @Test
+    fun oldTermuxWithoutRunCommandIsToldToUpdate() {
+        val pkg = CompanionPackage("com.termux", "01".repeat(32), exportsRunCommand = false, exportsDesktopAction = false)
+        val view = DesktopMode.probe(listOf(pkg), null)
+        assertEquals(DesktopModeStatus.INSTALLED_NO_ENTRYPOINT, view.status)
+        assertTrue(view.body.contains("update Termux"))
+    }
 }
