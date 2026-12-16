@@ -266,7 +266,7 @@ A hub. The buttons call the **same** code as the dedicated ADB / Fastboot screen
 |---|---|
 | **Guide** | Read the cable, OTG, USB debugging, bootloader key-combo and first-RSA notes |
 | **Scan** | Refresh USB devices; grant permission; connect |
-| **ADB** | Device check, shell, packages, push/pull, screen info, screenshot, logcat |
+| **ADB** | Device check, shell, packages, push/pull, screen info, screenshot, screen recording, logcat |
 | **Fastboot** | Partition info, unlock (`UNLOCK`), flash a library image (`FLASH <partition>`), reboot |
 | **Inspect** | See file kind, size, SHA-256 and sidecar claim. Type an expected hash to verify. Does not talk to the phone |
 | **Log** | The same saved command log as the bottom panel |
@@ -285,6 +285,10 @@ There is **no setting** that turns the sidecar check or the typed phrase off.
 ::: danger A flash without a sidecar is refused
 The log says `Refused: …`. Unknown is treated as unsafe.
 :::
+
+**Record the target's screen (Flash Tools → ADB → Screen)**
+
+Type a length from 1 to 180 seconds and tap **Record screen**. The target runs `screenrecord --time-limit <seconds> /sdcard/Download/rf-screenrecord.mp4`, RootForge pulls the MP4 into the library as `rf-screenrecord-<time>.mp4`, then deletes the copy on the target. There is no sound (`screenrecord` captures the display only). The USB connection is busy until the recording ends. Live mirroring is not built in yet.
 
 ### ADB
 

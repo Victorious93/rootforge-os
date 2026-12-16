@@ -476,6 +476,18 @@ class TargetController(
         pullToLibrary(remote, "rf-screencap.png")
     }
 
+    suspend fun adbScreenRecord(seconds: Int): Result<LibraryFile> = operation("Screen record") {
+        val cmd = ai.rootforge.os.screen.ScreenRecord.command(seconds)
+        val conn = requireAdb()
+        log.command("adb shell $cmd")
+        log.info("Recording the target's screen for $seconds s. The target shows nothing while it records.")
+        val r = conn.shell(cmd, timeoutMs = ai.rootforge.os.screen.ScreenRecord.timeoutMs(seconds)) { log.out(it) }
+        if (r.exitCode != null && r.exitCode != 0) throw IOException("screenrecord failed (exit ${r.exitCode})")
+        val saved = pullToLibrary(ai.rootforge.os.screen.ScreenRecord.REMOTE_PATH, ai.rootforge.os.screen.ScreenRecord.libraryName(System.currentTimeMillis()))
+        conn.shell("rm -f ${ai.rootforge.os.screen.ScreenRecord.REMOTE_PATH}")
+        saved
+    }
+
     suspend fun adbSideload(zip: LibraryFile): Result<Unit> = operation("Sideload ${zip.name}") {
         val conn = requireAdb()
         if (!conn.banner.startsWith("sideload")) {

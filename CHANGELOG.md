@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Screen recording (2026-12-16)
+- Flash Tools → ADB → Screen gets **Record screen** (Android app and desktop client): `screenrecord --time-limit <1..180> /sdcard/Download/rf-screenrecord.mp4` on the target, then the MP4 is pulled into the library with a timestamped name and removed from the target. Idea from Bugjaeger. Only the typed number reaches the command, and only after a range check. Live mirroring is not part of this change.
+- `:core` `ScreenRecord`; `ScreenRecordTest` 4/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run on a phone.
+
 ### Debloater (2026-12-16)
 - New **Debloat** drawer screen (Android app and desktop client) for the USB target: scan, then remove (`pm uninstall -k --user 0`), disable (`pm disable-user --user 0`) or restore (`cmd package install-existing --user 0` + `pm enable --user 0`) preinstalled apps. Idea from Universal Android Debloater; the list (`:core` `DebloatCatalog`, 38 entries in four levels) is RootForge's own and nothing is copied from UAD (GPL-3.0; `:core` is Apache-2.0).
 - Gates: only listed packages, never a typed name; a fixed never-remove set; expert rows hidden unless asked for; unsafe rows never removed; one failing check refuses the whole plan; dry run by default; typed `REMOVE APPS` for remove and disable; the ADB session (Android) or `adb -s` serial (desktop) is captured before the confirm dialog.
