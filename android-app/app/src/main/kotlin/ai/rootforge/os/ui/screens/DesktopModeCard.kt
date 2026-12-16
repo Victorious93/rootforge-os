@@ -73,7 +73,7 @@ fun DesktopModeCard(view: DesktopModeView?, actions: AppActions) {
         }
         when (view.status) {
             DesktopModeStatus.READY_RUN_COMMAND ->
-                NoticeCard("This only runs the documented rootforge-desktop-mode command. A narrower Desktop mode action is described in docs/DESKTOP_MODE.md for VictorSuite.")
+                NoticeCard("This only runs the documented rootforge-desktop-mode command. If Termux does not have it yet and proot-distro is installed, RootForge writes it into Termux first. A narrower Desktop mode action is described in docs/DESKTOP_MODE.md for VictorSuite.")
             DesktopModeStatus.INSTALLED_NO_ENTRYPOINT ->
                 NoticeCard("Nothing is sent to ${view.companionLabel}. The setup scripts in the RootForge rootfs are ready when the entrypoint exists.")
             DesktopModeStatus.NOT_INSTALLED ->

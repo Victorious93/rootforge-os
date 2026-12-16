@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RootForge OS — Termux-side Desktop mode entry
+# RootForge OS - Termux-side Desktop mode entry
 # Victorious Framework | Origin Source Labs
 #
 # Installed as $PREFIX/bin/rootforge-desktop-mode so the Termux app's RUN_COMMAND (VictorSuite or any Termux build)

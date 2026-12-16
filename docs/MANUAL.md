@@ -530,7 +530,7 @@ The full contract is [docs/DESKTOP_MODE.md](https://github.com/Victorious93/root
 | Not installed | A hint. The app stays up. |
 | Installed, but no `RUN_COMMAND` and no Desktop-mode action | "Not supported yet": update Termux to a current release |
 | Installed | You must **pin** it the first time, and again if the certificate changes (moving between F-Droid, GitHub and VictorSuite builds changes it) |
-| Pinned | **Start desktop**, **Set up environment**, **Status**, **Stop** |
+| Pinned | **Start desktop**, **Set up** (XFCE, LXQt or MATE), **Status**, **Stop** |
 
 **Steps**
 
@@ -539,11 +539,11 @@ The full contract is [docs/DESKTOP_MODE.md](https://github.com/Victorious93/root
 3. Tap **Pin this Termux** (or **Pin this VictorSuite**). RootForge stores that package plus its signing-certificate SHA-256.
 4. Grant "Run commands in Termux environment" if Android asks.
 5. In the Termux app, set `allow-external-apps=true` in `~/.termux/termux.properties`, and start its X11 path (internal or Termux:X11).
-6. Install a RootForge Debian rootfs (PRoot or chroot). Pick a **Linux desktop edition** on the card (XFCE is the default; LXQt is the lightest; MATE is a classic layout) and tap **Set up** for it, or run `setup_desktop_mode.sh --edition xfce|lxqt|mate` inside the rootfs. RootForge remembers the edition, and **Start desktop** opens it.
+6. Install a RootForge Debian rootfs (PRoot or chroot) with the release's `install.sh`. The first time you tap a button, RootForge writes the `rootforge-desktop-mode` command into Termux if it is missing and `proot-distro` is installed (no manual copy). Pick a **Linux desktop edition** on the card (XFCE is the default; LXQt is the lightest; MATE is a classic layout) and tap **Set up** for it, or run `setup_desktop_mode.sh --edition xfce|lxqt|mate` inside the rootfs. RootForge remembers the edition, and **Start desktop** opens it.
 7. Tap **Start desktop**. The Termux app should open a session running `rootforge-desktop-mode start`. XFCE appears on the X11 view; VS Code and RootForge's desktop UI start only if those binaries were installed.
 8. **Status** asks for the current session. **Stop** ends it. Clear app data to revoke the pin, or re-pin after you switch Termux builds or install a rebuild with a new certificate.
 
-RootForge sends only `start`, `stop`, `setup` or `status` as `rootforge-desktop-mode <op>`, plus, for `setup` only, one edition word (`xfce`, `lxqt` or `mate`) picked from a list. The UI never splices typed text into that command, and the Termux wrapper refuses any other word.
+RootForge sends only `start`, `stop`, `setup` or `status` as `rootforge-desktop-mode <op>`, plus, for `setup` only, one edition word (`xfce`, `lxqt` or `mate`) picked from a list. The UI never splices typed text into that command, and the Termux wrapper refuses any other word. The wrapper RootForge installs is the bundled copy of `termux/desktop-mode-entry.sh`, written to `$PREFIX/bin` with mode 0700 only when the command is missing.
 
 **How the apps talk**
 
