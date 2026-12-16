@@ -11,6 +11,7 @@ matrix: `docs/PLATFORM_SUPPORT.md`. Security: `docs/SECURITY_MODEL.md`. Plan:
 
 ## PROJECT STATE
 
+> **Update 2026-12-16 (wireless ADB):** branch `feat/wireless-adb`. Desktop-only Wireless debugging card on Devices (`adb pair` / `adb connect` through `:core` `WirelessAdb`; code masked, not saved). Android phone-to-phone pairing (ADB TLS + SPAKE2 in the app's own client) is not built. `WirelessAdbTest` 6/0. Not run against a phone.
 > **Update 2026-12-16 (desktop editions):** branch `feat/desktop-editions`. Desktop mode can set up XFCE, LXQt or MATE in the RootForge rootfs (`setup_desktop_mode.sh --edition`, remembered in the state dir; session script opens the matching session). The card has an edition picker; `DesktopEdition` enum in `:core`; only `setup` carries an edition word. 16 new shell checks, 3 new Kotlin tests. Not run on a phone.
 > **Update 2026-12-16 (mtkclient):** branch `feat/mtkclient`. Desktop-only, read-only MediaTek card on MSM / EDL: `mtk printgpt` and `mtk r <partition>` into the library through the owner's mtkclient (`:core` `MtkClient`, `HostController.mtkPrintGpt` / `mtkBackupPartition`). `MtkClientTest` 5/0. Not run against a MediaTek phone; the `printgpt` line format is [Likely].
 
