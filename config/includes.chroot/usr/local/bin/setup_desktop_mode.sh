@@ -251,9 +251,10 @@ if [ -n "$TERMUX_PREFIX" ] && [ -d "$TERMUX_PREFIX/bin" ]; then
     cat > "$TERMUX_PREFIX/bin/rootforge-desktop-mode" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-op="${1:-start}"
+# Forward every word (setup takes an edition: setup lxqt); the session script checks them.
+[ $# -gt 0 ] || set -- start
 if command -v proot-distro >/dev/null 2>&1; then
-  exec proot-distro login rootforge --shared-tmp -- /usr/local/bin/rootforge_desktop_mode.sh "$op"
+  exec proot-distro login rootforge --shared-tmp -- /usr/local/bin/rootforge_desktop_mode.sh "$@"
 fi
 echo "proot-distro not found; run rootforge_desktop_mode.sh inside the Debian rootfs." >&2
 exit 1
