@@ -16,6 +16,8 @@ import ai.rootforge.os.ui.ScreenColumn
 import ai.rootforge.os.ui.StepDiagram
 import ai.rootforge.os.usb.TargetMode
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -108,6 +111,8 @@ fun EdlScreen(state: AppUiState, actions: AppActions) {
             ActionButton("Reset device", Icons.Filled.PowerSettingsNew, enabled = ready) { actions.firehoseReset() }
         }
 
+        if (state.mtkClient) MtkCard(state, actions)
+
         ForgeCard("Getting a phone into EDL") {
             listOf(
                 "adb reboot edl works on some Qualcomm phones (ADB screen > Reboot > EDL).",
@@ -115,6 +120,31 @@ fun EdlScreen(state: AppUiState, actions: AppActions) {
                 "Otherwise use the model's hardware key combo or test points; this varies per device.",
                 "Over USB-C to USB-C the host phone must supply power; if the target never enumerates as 9008, try a powered hub.",
             ).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+/** MediaTek BROM / preloader, read-only, through the owner's own mtkclient (desktop client only). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MtkCard(state: AppUiState, actions: AppActions) {
+    var partition by rememberSaveable { mutableStateOf("boot") }
+    var partitions by remember { mutableStateOf<List<String>>(emptyList()) }
+    val valid = ai.rootforge.os.mtk.MtkClient.isValidPartition(partition)
+    ForgeCard("MediaTek (mtkclient)", "Read the partition table and back up partitions over BROM / preloader. Read-only.", Icons.Filled.Memory) {
+        Text(
+            "Needs mtkclient installed on this computer. " + ai.rootforge.os.mtk.MtkClient.HOW_TO_CONNECT +
+                " RootForge only reads from the phone here; writing and unlocking stay in mtkclient itself.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ActionButton("Read partition table", Icons.Filled.Memory, ActionKind.Primary, enabled = state.busy == null) { actions.mtkPrintGpt { partitions = it } }
+        OutlinedTextField(partition, { partition = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Partition to back up") }, singleLine = true, isError = !valid)
+        ActionButton("Back up to library", enabled = state.busy == null && valid) { actions.mtkBackupPartition(partition) }
+        if (partitions.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                partitions.forEach { name -> AssistChip(onClick = { partition = name }, label = { Text(name) }) }
+            }
         }
     }
 }
