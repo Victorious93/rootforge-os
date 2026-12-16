@@ -7,6 +7,9 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Linux desktop editions for Desktop mode (2026-12-16)
+- `setup_desktop_mode.sh --edition xfce|lxqt|mate` installs XFCE (default), LXQt or MATE in the RootForge rootfs and remembers the choice; `rootforge_desktop_mode.sh start` opens the matching session. The Android Desktop mode card gets an edition picker and a **Set up <edition>** button. Only `setup` takes an edition, and only one of the three words; the Termux wrapper and the session script refuse anything else. Idea from Andronix's desktop editions.
+- Tests: 16 new shell checks (unknown edition refused, LXQt install and memory, `--check` uses the remembered edition, the wrapper forwards `setup mate` and refuses `start mate` and `mate;reboot`) and 3 new `DesktopModeTest` rows. `bash tests/run-tests.sh` 1110/0. `:app` / `:desktop` compile left to CI. Package names [Likely] match Debian; not run on a phone.
 ### MediaTek through mtkclient on the desktop client (2026-12-16)
 - MSM / EDL gets a desktop-only **MediaTek (mtkclient)** card: **Read partition table** (`mtk printgpt`) and **Back up to library** (`mtk r <partition> <file>`, saved as `mtk-<partition>-<time>.img`). Read-only on the phone; write, erase and unlock are left to mtkclient. mtkclient (GPL-3.0) is the owner's own install and none of its code is copied; missing `mtk` gets an install hint.
 - `:core` `MtkClient` (fixed argument lists, partition-name check, `printgpt` parsing [Likely] matches mtkclient's output format; the raw output is always logged). `MtkClientTest` 5/0 (standalone Gradle). `:app` / `:desktop` compile left to CI. Not run against a MediaTek phone.

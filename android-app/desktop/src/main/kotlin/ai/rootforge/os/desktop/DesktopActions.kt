@@ -253,7 +253,7 @@ class DesktopActions(
     override fun setTerminalApp(packageName: String) = Unit
     override fun openTerminalApp() = log.info("Opening another app is an Android-only feature.")
     override fun pinVictorSuite() = Unit
-    override fun launchDesktopMode(op: DesktopModeOp) =
+    override fun launchDesktopMode(op: DesktopModeOp, edition: ai.rootforge.os.desktopmode.DesktopEdition?) =
         log.info("Desktop mode is an Android + VictorSuite feature. This computer already is the desktop client.")
 
     override fun resetAdbKey() {

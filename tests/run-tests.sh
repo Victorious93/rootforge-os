@@ -2002,6 +2002,56 @@ assert_eq "xfce stage left a marker" "$([ -f "$SANDBOX/dm-state/xfce.done" ] && 
 assert_contains "unpinned code-server is skipped" "$OUT" "Skipping code-server download"
 
 new_sandbox
+unset ROOTFORGE_DESKTOP_SESSION_BIN
+export ROOTFORGE_DESKTOP_MODE_STATE="$SANDBOX/dm-state"
+run_script bash "$SETUP_DM" --edition kde
+assert_eq "setup refuses an unknown edition" "$RC" "1"
+assert_contains "setup names the editions" "$OUT" "expected xfce, lxqt or mate"
+
+new_sandbox
+unset ROOTFORGE_DESKTOP_SESSION_BIN
+mkdir -p "$SANDBOX/fakebin"
+# The fake apt "installs" startlxqt when lxqt-core is installed.
+printf '#!/bin/sh\necho "apt-get $*" >> "%s"\nif [ "$4" = lxqt-core ]; then printf "#!/bin/sh\\nexit 0\\n" > "%s/startlxqt"; chmod +x "%s/startlxqt"; fi\nexit 0\n' \
+  "$RF_STUB_LOG" "$SANDBOX/fakebin" "$SANDBOX/fakebin" > "$SANDBOX/fakebin/apt-get"
+chmod +x "$SANDBOX/fakebin/apt-get"
+export PATH="$SANDBOX/fakebin:$PATH"
+export ROOTFORGE_APT_GET="$SANDBOX/fakebin/apt-get"
+export ROOTFORGE_DESKTOP_MODE_STATE="$SANDBOX/dm-state"
+run_script bash "$SETUP_DM" --edition lxqt
+assert_eq "setup installs the LXQt edition" "$RC" "0"
+assert_contains "setup ran apt-get install lxqt-core" "$(cat "$RF_STUB_LOG")" "install -y --no-install-recommends lxqt-core"
+assert_not_contains "LXQt setup does not install xfce4" "$(cat "$RF_STUB_LOG")" "install -y --no-install-recommends xfce4 "
+assert_eq "setup remembers the edition" "$(cat "$SANDBOX/dm-state/edition" 2>/dev/null)" "lxqt"
+assert_contains "setup reports the edition" "$OUT" "LXQt"
+run_script bash "$SETUP_DM" --check
+assert_contains "check uses the remembered edition" "$OUT" "LXQt"
+
+new_sandbox
+run_script bash "$SESSION_DM" start lxqt
+assert_eq "session refuses an edition outside setup" "$RC" "1"
+assert_contains "session says editions go with setup" "$OUT" "only taken with setup"
+run_script bash "$SESSION_DM" setup kde
+assert_eq "session refuses an unknown edition" "$RC" "1"
+
+new_sandbox
+mkdir -p "$SANDBOX/fakebin"
+printf '#!/bin/sh\necho "proot-distro $*" >> "%s"\nexit 0\n' "$RF_STUB_LOG" > "$SANDBOX/fakebin/proot-distro"
+chmod +x "$SANDBOX/fakebin/proot-distro"
+export ROOTFORGE_PROOT_DISTRO="$SANDBOX/fakebin/proot-distro"
+run_script bash "$ENTRY_DM" setup mate
+assert_eq "entry passes setup with an edition" "$RC" "0"
+assert_contains "entry forwards the edition" "$(cat "$RF_STUB_LOG")" "rootforge_desktop_mode.sh setup mate"
+: > "$RF_STUB_LOG"
+run_script bash "$ENTRY_DM" start
+assert_contains "entry forwards a bare start" "$(cat "$RF_STUB_LOG")" "rootforge_desktop_mode.sh start"
+run_script bash "$ENTRY_DM" start mate
+assert_eq "entry refuses an edition outside setup" "$RC" "1"
+run_script bash "$ENTRY_DM" setup 'mate;reboot'
+assert_eq "entry refuses an unknown edition" "$RC" "1"
+unset ROOTFORGE_PROOT_DISTRO
+
+new_sandbox
 run_script bash "$SESSION_DM" --bogus
 assert_eq "session rejects an unknown argument" "$RC" "1"
 assert_contains "session lists the real operations" "$OUT" "expected start, stop, setup, status"
