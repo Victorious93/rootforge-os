@@ -1,9 +1,9 @@
-# Desktop mode — RootForge OS on a VictorSuite X11 session
+# Desktop mode — RootForge OS on a VictorSuite or Termux X11 session
 
 Status **2026-10-20.** The Android host-phone app can show a Dashboard card
-that asks VictorSuite to start a Linux desktop (XFCE) on this phone, then run
-RootForge’s own desktop UI and VS Code inside that session. **Not run on a
-phone.** Nothing here flashes a device.
+that asks VictorSuite or any Termux build to start a Linux desktop (XFCE) on
+this phone, then run RootForge’s own desktop UI and VS Code inside that
+session. Nothing here flashes a device.
 
 VictorSuite is a Termux-based companion
 ([Victorious93/VictorSuite](https://github.com/Victorious93/VictorSuite)).
@@ -12,11 +12,32 @@ Termux; the two cannot be installed together). It already exports Termux
 `RUN_COMMAND`. It does **not** yet export the narrower Desktop-mode action
 specified below.
 
+## Any Termux build (2026-12-16)
+
+The owner asked for Desktop mode to work with any version of Termux, not only
+VictorSuite. Nothing in the transport was VictorSuite-only: every Termux build
+uses `applicationId` `com.termux` and ships `com.termux.app.RunCommandService`
+([Likely] in every current release; old releases without it get “Not
+supported yet: update Termux”). What changed:
+
+- The pin is still trust-on-first-use, so any certificate works: VictorSuite,
+  the F-Droid release, the GitHub release, or another `com.termux` build.
+  The F-Droid and GitHub builds are signed with different keys, so moving
+  between them shows “Certificate changed” and asks for a new pin.
+- The card says **VictorSuite** only when the app proves it (it exports the
+  dedicated action, or uses an `ai.victorsuite.*` package id). Otherwise it
+  says **Termux**. Both share `com.termux`, so nothing else can tell them apart.
+- Plain Termux has no X server of its own. RootForge looks up the
+  **Termux:X11** app (`com.termux.x11`) and says so on the card;
+  `rootforge_desktop_mode.sh` already falls back to VNC without an X11 socket.
+- `allow-external-apps=true` in `~/.termux/termux.properties` is required on
+  every Termux build, not only VictorSuite.
+
 ## What RootForge does today
 
 On Android, Dashboard shows a **Desktop mode** card:
 
-| VictorSuite | Card |
+| Termux app | Card |
 |---|---|
 | Not installed | Plain-language hint. No crash. |
 | Installed, no RUN_COMMAND and no Desktop-mode action | “Not supported yet”, with a pointer at this document. |
@@ -26,7 +47,7 @@ On Android, Dashboard shows a **Desktop mode** card:
 
 The desktop JVM client hides the card: that process already *is* the desktop UI.
 
-RootForge and VictorSuite **do not share a signing key**. Identity is package
+RootForge and the Termux app **do not share a signing key**. Identity is package
 name plus certificate hash, the same rule as the droidcommand-ai bridge, in
 the opposite direction (RootForge is the caller).
 
@@ -136,21 +157,22 @@ Existing `rootforge_desktop.sh` (XFCE against Termux:X11 only) is unchanged.
 
 ## Phone test steps (when you have a host phone)
 
-1. Install RootForge debug APK (`ai.rootforge.os.debug`) and VictorSuite
-   (`com.termux`). Uninstall upstream Termux first if it is present.
+1. Install RootForge debug APK (`ai.rootforge.os.debug`) and VictorSuite or
+   any Termux build (`com.termux`). Only one `com.termux` app can be installed.
+   With plain Termux, also install Termux:X11 (`com.termux.x11`).
 2. Open RootForge → Dashboard. **Desktop mode** should name `com.termux`.
-   Without VictorSuite the card is only a hint and the app stays up.
-3. Tap **Pin this VictorSuite**. Settings → Apps → RootForge → Permissions
+   Without a Termux app the card is only a hint and the app stays up.
+3. Tap **Pin this Termux** (or **Pin this VictorSuite**). Settings → Apps → RootForge → Permissions
    → allow “Run commands in Termux environment” if Android asks.
-4. In VictorSuite, set `allow-external-apps=true` in `~/.termux/termux.properties`
+4. In the Termux app, set `allow-external-apps=true` in `~/.termux/termux.properties`
    and start its X11 path (internal or Termux:X11).
 5. Install a RootForge Debian rootfs (PRoot or chroot). Inside it run
    `setup_desktop_mode.sh`, or tap **Set up environment**.
-6. Tap **Start desktop**. VictorSuite should open a session running
+6. Tap **Start desktop**. The Termux app should open a session running
    `rootforge-desktop-mode start`. XFCE appears on the X11 view; VS Code
    and RootForge’s desktop UI start if those binaries were installed.
 7. **Stop** ends the session. Revoke the pin by clearing app data, or
-   re-pin after a VictorSuite rebuild with a new cert.
+   re-pin after you switch Termux builds or install a rebuild with a new cert.
 
 If step 6 does nothing: the dedicated action is absent (expected today),
 RUN_COMMAND may be blocked by `allow-external-apps`, or the wrapper is not
@@ -158,7 +180,6 @@ on PATH. The card must not crash the app in any of those cases.
 
 ## Honest limits
 
-- **Not run on a phone** in the session that added this.
 - VictorSuite does not implement `ai.victorsuite.action.DESKTOP_MODE` yet.
   RUN_COMMAND is the only live transport; it still needs
   `allow-external-apps` and a granted permission.

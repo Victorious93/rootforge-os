@@ -2,7 +2,7 @@
 # RootForge OS — Termux-side Desktop mode entry
 # Victorious Framework | Origin Source Labs
 #
-# Installed as $PREFIX/bin/rootforge-desktop-mode so VictorSuite's RUN_COMMAND
+# Installed as $PREFIX/bin/rootforge-desktop-mode so the Termux app's RUN_COMMAND (VictorSuite or any Termux build)
 # can exec a single documented command. Logs into the Debian rootfs and runs
 # rootforge_desktop_mode.sh. Never interpolates extra arguments from the
 # caller beyond start|stop|setup|status.

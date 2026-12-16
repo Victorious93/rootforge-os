@@ -32,6 +32,8 @@
         <package android:name="ai.droidcommand.app" />
         <package android:name="ai.droidcommand.app.debug" />
         <package android:name="com.termux" />
+        <!-- Termux:X11, only to tell plain-Termux users whether Desktop mode has an X11 display. -->
+        <package android:name="com.termux.x11" />
         <package android:name="ai.victorsuite.app" />
         <package android:name="ai.victorsuite.app.debug" />
         <!-- Fleet theme provider (VictorLaunch). Package + cert pin is the gate, not this query. -->

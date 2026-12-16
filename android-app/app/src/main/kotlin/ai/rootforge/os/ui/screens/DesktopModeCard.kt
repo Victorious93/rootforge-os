@@ -22,14 +22,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
 /**
- * Linux desktop session through VictorSuite. Hidden when [view] is null (desktop
- * client). On Android a missing VictorSuite still shows a hint — never crashes.
+ * Linux desktop session through VictorSuite or any Termux build. Hidden when [view] is null
+ * (desktop client). On Android a missing Termux still shows a hint — never crashes.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DesktopModeCard(view: DesktopModeView?, actions: AppActions) {
     if (view == null) return
-    ForgeCard("Desktop mode", "XFCE on this phone via VictorSuite, with RootForge’s desktop UI and VS Code", Icons.Filled.DesktopWindows) {
+    ForgeCard("Desktop mode", "XFCE on this phone via VictorSuite or any Termux build, with RootForge’s desktop UI and VS Code", Icons.Filled.DesktopWindows) {
         StatusPill(statusLabel(view.status), statusColor(view.status))
         Text(view.headline, style = MaterialTheme.typography.titleSmall)
         Text(view.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -46,7 +46,7 @@ fun DesktopModeCard(view: DesktopModeView?, actions: AppActions) {
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (view.needsPin) {
-                ActionButton("Pin this VictorSuite", kind = ActionKind.Primary) { actions.pinVictorSuite() }
+                ActionButton("Pin this ${view.companionLabel}", kind = ActionKind.Primary) { actions.pinVictorSuite() }
             }
             if (view.canLaunch) {
                 ActionButton("Start desktop", kind = ActionKind.Primary) { actions.launchDesktopMode(DesktopModeOp.START) }
@@ -57,11 +57,11 @@ fun DesktopModeCard(view: DesktopModeView?, actions: AppActions) {
         }
         when (view.status) {
             DesktopModeStatus.READY_RUN_COMMAND ->
-                NoticeCard("VictorSuite still needs the narrower Desktop mode action described in docs/DESKTOP_MODE.md. Until then this only runs the documented rootforge-desktop-mode command.")
+                NoticeCard("This only runs the documented rootforge-desktop-mode command. A narrower Desktop mode action is described in docs/DESKTOP_MODE.md for VictorSuite.")
             DesktopModeStatus.INSTALLED_NO_ENTRYPOINT ->
-                NoticeCard("Nothing is sent to VictorSuite. The setup scripts in the RootForge rootfs are ready when the entrypoint exists.")
+                NoticeCard("Nothing is sent to ${view.companionLabel}. The setup scripts in the RootForge rootfs are ready when the entrypoint exists.")
             DesktopModeStatus.NOT_INSTALLED ->
-                NoticeCard("Install VictorSuite alongside RootForge. The two apps pair by package and certificate; they do not share a signing key.")
+                NoticeCard("Install VictorSuite or any Termux build alongside RootForge. The two apps pair by package and certificate; they do not share a signing key.")
             else -> Unit
         }
     }

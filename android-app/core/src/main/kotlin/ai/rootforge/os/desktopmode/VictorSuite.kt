@@ -1,9 +1,10 @@
 package ai.rootforge.os.desktopmode
 
 /**
- * Companion constants for VictorSuite ([Certain] from Victorious93/VictorSuite on 2026-10-20):
- * it is a Termux fork that keeps `applicationId` `com.termux` and the Termux
- * `RUN_COMMAND` service. A dedicated Desktop-mode action is specified here and
+ * Companion constants for Desktop mode. VictorSuite ([Certain] from Victorious93/VictorSuite on
+ * 2026-10-20) is a Termux fork that keeps `applicationId` `com.termux` and the Termux
+ * `RUN_COMMAND` service, so any Termux build that ships `RunCommandService` (VictorSuite, the
+ * F-Droid or GitHub releases, or another `com.termux` build) is driven the same way. A dedicated Desktop-mode action is specified here and
  * in `docs/DESKTOP_MODE.md`; VictorSuite does not export it yet.
  *
  * Pairing is package name plus signing-certificate SHA-256. There is no shared
@@ -53,6 +54,9 @@ object VictorSuite {
     const val EXTRA_DISPLAY = "ai.victorsuite.extra.DISPLAY"
 
     const val DEFAULT_DISPLAY = ":0"
+
+    /** Termux:X11, the X server app plain Termux uses. VictorSuite has its own X server. */
+    const val TERMUX_X11_PACKAGE = "com.termux.x11"
 }
 
 enum class DesktopModeOp(val wire: String) {
