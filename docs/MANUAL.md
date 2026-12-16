@@ -331,6 +331,16 @@ Tap **Start** to stream the target's log. Other USB actions are blocked until yo
 
 Pick system, bootloader, recovery, sideload, fastboot or EDL. This only asks the phone to reboot. It does not write an image.
 
+### Debloat
+
+Drawer → **Debloat** (Android app and desktop client, USB target in ADB mode). It removes, disables or restores preinstalled apps on the **target** phone, for user 0 only.
+
+- **Scan apps** reads `pm list packages -u`, `pm list packages` and `pm list packages -d` and shows the apps on this phone that are on RootForge's own list (written for this project; nothing is copied from other debloat lists).
+- Each row has a level: **Recommended** (nothing else depends on it), **Advanced** (you lose a feature you may use), **Expert** (can break other apps or sign-in; shown only with **Show expert rows**) and **Unsafe** (shown so you know why, never removed). A short list of system packages (System UI, Settings, Phone, Play services, WebView and others) is never removed or disabled, whatever the list says.
+- **Remove** runs `pm uninstall -k --user 0 <package>`. **Disable** runs `pm disable-user --user 0 <package>`. **Restore** runs `cmd package install-existing --user 0 <package>` then `pm enable --user 0 <package>`. The APK stays on the phone in every case, so Restore or a factory reset brings an app back.
+- **Dry run** is on by default and only logs the commands. A live Remove or Disable asks you to type `REMOVE APPS`. Restore needs no phrase. If any picked app fails a check, nothing runs.
+- Packages are only ever taken from the list, never typed, so nothing from the screen is pasted into a shell command.
+
 ### Fastboot
 
 ![Fastboot](../android-app/screenshots/ai.rootforge.os.ui_ScreenshotTest_fastboot.png)

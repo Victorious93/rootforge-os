@@ -4,6 +4,8 @@ import ai.rootforge.os.bridge.CallerIdentity
 import ai.rootforge.os.bridge.PairedController
 import ai.rootforge.os.catalog.LoadedCatalog
 import ai.rootforge.os.core.ApprovalRequest
+import ai.rootforge.os.debloat.DebloatPlan
+import ai.rootforge.os.debloat.DebloatScan
 import ai.rootforge.os.core.DigestCheck
 import ai.rootforge.os.core.FileInspection
 import ai.rootforge.os.core.LibraryFile
@@ -157,6 +159,12 @@ interface AppActions {
     fun scanUsb()
     fun adbDeviceCheck()
     fun adbListPackages(thirdPartyOnly: Boolean)
+
+    /** Reads the target's package lists for the Debloat screen. */
+    fun debloatScan(then: (DebloatScan) -> Unit)
+
+    /** Runs a checked debloat plan (dry run, or live after the typed phrase). [then] runs when it finishes. */
+    fun debloatApply(plan: DebloatPlan.Ready, dryRun: Boolean, then: () -> Unit)
     fun adbScreenInfo()
     fun adbScreenshot()
     fun fastbootPartitionInfo()
@@ -250,6 +258,8 @@ object NoopActions : AppActions {
     override fun scanUsb() = Unit
     override fun adbDeviceCheck() = Unit
     override fun adbListPackages(thirdPartyOnly: Boolean) = Unit
+    override fun debloatScan(then: (DebloatScan) -> Unit) = Unit
+    override fun debloatApply(plan: DebloatPlan.Ready, dryRun: Boolean, then: () -> Unit) = Unit
     override fun adbScreenInfo() = Unit
     override fun adbScreenshot() = Unit
     override fun fastbootPartitionInfo() = Unit
