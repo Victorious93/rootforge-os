@@ -295,6 +295,9 @@ There is **no setting** that turns the sidecar check or the typed phrase off.
 The log says `Refused: …`. Unknown is treated as unsafe.
 :::
 
+**Live mirror (desktop client only, Flash Tools → ADB)**
+
+The desktop client has a **Live mirror** card. **Open mirror window** starts [scrcpy](https://github.com/Genymobile/scrcpy) for the connected target, with `--serial <target> --max-size 1280` and the same `adb` RootForge uses, so you can see and control the phone in a window. scrcpy is a separate program you install yourself (for example `sudo apt install scrcpy`, Homebrew, or the Windows release); RootForge ships none of it and says how to get it when it is missing. Close the window to stop. The Android app does not mirror another phone yet.
 **Record the target's screen (Flash Tools → ADB → Screen)**
 
 Type a length from 1 to 180 seconds and tap **Record screen**. The target runs `screenrecord --time-limit <seconds> /sdcard/Download/rf-screenrecord.mp4`, RootForge pulls the MP4 into the library as `rf-screenrecord-<time>.mp4`, then deletes the copy on the target. There is no sound (`screenrecord` captures the display only). The USB connection is busy until the recording ends. Live mirroring is not built in yet.
