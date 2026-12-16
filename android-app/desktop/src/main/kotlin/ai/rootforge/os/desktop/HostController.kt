@@ -365,6 +365,8 @@ class HostController(
         library.refresh()
         log.info("Saved ${humanSize(dest.length())} to library as ${dest.name}.")
         LibraryFile(dest.name, dest)
+    }
+
     @Volatile private var mirrorProc: Process? = null
 
     /**
