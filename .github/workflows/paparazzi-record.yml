@@ -1,0 +1,65 @@
+# RootForge OS — record the Paparazzi screenshot goldens on CI
+# Victorious Framework | Origin Source Labs
+#
+# Goldens must be recorded where they are verified. This job records them on
+# the same runner image as the Android APK job and uploads them as an artifact.
+# On a push to a branch named record-goldens/<anything>, it also commits any
+# changed PNG back to that same branch (never to main), so the branch can be
+# opened as a PR. A push made with GITHUB_TOKEN starts no new workflow run.
+#
+# Runs by hand (workflow_dispatch, artifact only) or on such a push.
+
+name: Record screenshot goldens
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['record-goldens/**']
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: android-app/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Record goldens
+        run: ./gradlew :app:recordPaparazziDebug --no-daemon --stacktrace
+
+      - name: Upload goldens
+        uses: actions/upload-artifact@v4
+        with:
+          name: paparazzi-goldens
+          path: android-app/app/src/test/snapshots/images/*.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Commit changed goldens to this record-goldens branch
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/record-goldens/')
+        working-directory: .
+        run: |
+          git add android-app/app/src/test/snapshots/images/*.png
+          if git diff --cached --quiet; then
+            echo "Goldens unchanged."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "test(paparazzi): record goldens on CI"
+          git push origin "HEAD:${GITHUB_REF#refs/heads/}"
