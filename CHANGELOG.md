@@ -7,6 +7,11 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Screenshot goldens recorded and checked on CI (2026-12-17)
+- New `.github/workflows/paparazzi-record.yml`: records the Paparazzi goldens on the same runner image as the APK job, uploads them, and on a push to a `record-goldens/**` branch commits changed PNGs back to that branch (never to main).
+- The Desktop mode golden, stale since #109, was re-recorded this way. Every other golden came out byte-identical, so CI renders match the committed images.
+- The APK job now also runs `:app:verifyPaparazziDebug`, so a stale golden fails CI instead of going unnoticed.
+
 ### Desktop mode installs its Termux command itself (2026-12-16)
 - When `rootforge-desktop-mode` is not on Termux's PATH and `proot-distro` is installed, the Desktop mode RUN_COMMAND line now writes the bundled copy of `termux/desktop-mode-entry.sh` to `$PREFIX/bin` (temp file, mode 0700, `mv`) and then runs it, so a fresh install needs no manual copy. Without `proot-distro` it says to install the rootfs first. A present command is never rewritten.
 - The bundle lives in `:core` resources; `tests/test_desktop_mode_entry.py` keeps it byte-identical to `termux/desktop-mode-entry.sh`, ASCII-only (its em-dash became a hyphen) and free of the here-document delimiter.

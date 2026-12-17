@@ -1,7 +1,8 @@
 # RootForge OS — Android host-phone APK
 #
 # Builds a debug APK on every PR/push that touches the app, runs the
-# hermetic unit tests (protocol + Paparazzi), and uploads the APK. A
+# hermetic unit tests (protocol + Paparazzi, verified against the goldens
+# recorded by paparazzi-record.yml), and uploads the APK. A
 # release APK is produced only when signing secrets are present; missing
 # secrets are not a failure.
 
@@ -40,7 +41,7 @@ jobs:
           packages: 'platform-tools'
 
       - name: Unit tests and debug APK
-        run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
+        run: ./gradlew :core:test :app:testDebugUnitTest :app:verifyPaparazziDebug :app:assembleDebug --no-daemon --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
