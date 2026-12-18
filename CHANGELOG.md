@@ -7,6 +7,11 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Wireless debugging pairing protocol in :core (2026-12-18)
+- `:core` `ai.rootforge.os.adbwifi`: the client side of Android 11+ Wireless debugging pairing, written from AOSP adb's `pairing_connection`, `pairing_auth`, `aes_128_gcm` and `tls_connection`: TLS 1.3 with a self-signed client certificate, keying material exported with the label `"adb-label"` plus its NUL, SPAKE2 over Edwards25519 matching BoringSSL's `spake25519` (ported, Apache-2.0), HKDF-SHA256 to AES-128-GCM with per-direction counters, and the 8 KB PeerInfo exchange. Platform code supplies the keying-material export (Android 12+ `SSLSockets.exportKeyingMaterial`, or Conscrypt on a JVM).
+- Checked against BoringSSL built locally (owner's go-ahead, 2026-12-16): SPAKE2 and cipher match BoringSSL byte for byte (committed vectors, both roles), and a full TLS 1.3 pairing against a BoringSSL stand-in for adbd succeeded, with a wrong code failing cleanly. The harness sources are in `android-app/tools/adb-pairing-harness/` (not run in CI).
+- Not wired into the phone app yet: pairing alone is not useful there until RootForge can also connect over Wi-Fi (ADB over TLS). That is the next change. Not run against a real phone.
+
 ### Screenshot goldens recorded and checked on CI (2026-12-17)
 - New `.github/workflows/paparazzi-record.yml`: records the Paparazzi goldens on the same runner image as the APK job, uploads them, and on a push to a `record-goldens/**` branch commits changed PNGs back to that branch (never to main).
 - The Desktop mode golden, stale since #109, was re-recorded this way. Every other golden came out byte-identical, so CI renders match the committed images.
