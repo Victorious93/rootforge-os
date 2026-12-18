@@ -1,0 +1,54 @@
+# RootForge OS — put a prepared note at the top of an existing release
+# Victorious Framework
+#
+# One tap from the GitHub app or site, nothing to paste:
+# Actions -> "Add release note" -> Run workflow (tag defaults to v0.3.1).
+# The note text lives in .github/release-notes/<tag>.md on main. The note is
+# added once: if the release body already starts with it, nothing changes.
+# The release's files, tag, title and draft/prerelease state are untouched.
+#
+# Manual only. Nothing here runs on a push.
+
+name: Add release note
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. v0.3.1 (needs .github/release-notes/<tag>.md)'
+        required: true
+        type: string
+        default: 'v0.3.1'
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepend the note
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag must look like v1.2.3, got: $TAG"; exit 1
+          fi
+          note_file=".github/release-notes/${TAG}.md"
+          if [ ! -f "$note_file" ]; then
+            echo "::error::No note file $note_file on this ref."; exit 1
+          fi
+          id=$(gh api "repos/$REPO/releases/tags/$TAG" --jq .id)
+          gh api "repos/$REPO/releases/$id" --jq '.body // ""' > body.md
+          note=$(cat "$note_file")
+          if [ "$(head -c "${#note}" body.md)" = "$note" ]; then
+            echo "The note is already at the top of $TAG. Nothing to do."
+            exit 0
+          fi
+          { cat "$note_file"; printf '\n'; cat body.md; } > new-body.md
+          gh api -X PATCH "repos/$REPO/releases/$id" -F body=@new-body.md --jq '.html_url'
