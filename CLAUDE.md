@@ -11,6 +11,8 @@ matrix: `docs/PLATFORM_SUPPORT.md`. Security: `docs/SECURITY_MODEL.md`. Plan:
 
 ## PROJECT STATE
 
+> **Update 2026-12-18 (one-tap release note):** branch `ci/mark-release-broken`. New manual workflow `release-note.yml` prepends `.github/release-notes/<tag>.md` to an existing release once (tag default `v0.3.1`; the v0.3.1 "broken, use v0.3.2" note is committed). This session's release edit gets HTTP 403 ("not permitted for this session type"), so the owner runs the workflow; the session must not run it for them. Logic checked locally with a stubbed `gh` (adds once, second run is a no-op, missing note file refused). **Not run on GitHub yet.**
+
 > **Update 2026-12-18 (Wireless debugging pairing in :core):** branch `feat/wifi-pairing`, on `main` `d20b269` (#119). `ai.rootforge.os.adbwifi` gains `Spake2` (BoringSSL spake25519 port), `PairingCipher`, `AdbPairing` (protocol), `AdbPairingTls` (TLS 1.3 client, exporter injected) and `SelfSignedCertificate`. The owner approved building BoringSSL here; `android-app/tools/adb-pairing-harness/` holds the C++ used to make the committed vectors and a one-shot adbd-style pairing server. Local results: SPAKE2 and cipher vectors match both roles; full TLS 1.3 pairing against that server paired, a wrong code failed with `AdbPairing.WRONG_CODE`. `:core:test` **560/0** (1 skipped: the env-gated interop test), `bash tests/run-tests.sh` 1113/0, `bash tests/lint.sh` clean. **Not wired into the app; not run against a real phone.** Next: ADB over TLS (STLS) transport + Pair/Connect on the phone's Devices screen.
 
 > **Update 2026-12-17 (Paparazzi on CI):** branch `record-goldens/refresh`, on `main` `7dd8f4d` (#118). `paparazzi-record.yml` records goldens on CI and, on a `record-goldens/**` push, commits changed PNGs back to that branch. It re-recorded the Desktop mode golden (stale since #109); the other 14 were byte-identical. `android-apk.yml` now runs `:app:verifyPaparazziDebug`. To refresh goldens later: push any commit to a `record-goldens/<name>` branch, wait for "Record screenshot goldens", pull, open a PR. `bash tests/run-tests.sh` 1113/0, `bash tests/lint.sh` clean. **Not run on a phone.**
@@ -1024,6 +1026,8 @@ assuming a regression.
   linux-desktop, windows-desktop, docker.
 - `publish-release.yml` ("Publish release"): manual only, from `main`, input `tag`. Creates the
   tag + a published release with the debug APK; refuses unless tag == `v`+`versionName` and new.
+- `release-note.yml` ("Add release note"): manual only, input `tag` (default `v0.3.1`). Prepends
+  `.github/release-notes/<tag>.md` to that release's body once; touches nothing else.
 - `release.yml`: only on `v*` tags or manual dispatch (`contents: write`); builds a
   debug APK and attaches it to a published release; ISO and Termux rootfs still
   generate and verify assets into a draft. Never trigger the ISO half without being asked.

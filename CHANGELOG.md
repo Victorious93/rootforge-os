@@ -7,6 +7,9 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### One-tap release note (2026-12-18)
+- New manual workflow `release-note.yml` ("Add release note"): Run workflow, tag defaults to `v0.3.1`. It puts `.github/release-notes/<tag>.md` at the top of that release's notes once, and changes nothing else. `.github/release-notes/v0.3.1.md` holds the "broken, use v0.3.2" note, so nobody has to paste it. This session cannot edit releases itself (GitHub answers 403), so the owner runs it.
+
 ### Wireless debugging pairing protocol in :core (2026-12-18)
 - `:core` `ai.rootforge.os.adbwifi`: the client side of Android 11+ Wireless debugging pairing, written from AOSP adb's `pairing_connection`, `pairing_auth`, `aes_128_gcm` and `tls_connection`: TLS 1.3 with a self-signed client certificate, keying material exported with the label `"adb-label"` plus its NUL, SPAKE2 over Edwards25519 matching BoringSSL's `spake25519` (ported, Apache-2.0), HKDF-SHA256 to AES-128-GCM with per-direction counters, and the 8 KB PeerInfo exchange. Platform code supplies the keying-material export (Android 12+ `SSLSockets.exportKeyingMaterial`, or Conscrypt on a JVM).
 - Checked against BoringSSL built locally (owner's go-ahead, 2026-12-16): SPAKE2 and cipher match BoringSSL byte for byte (committed vectors, both roles), and a full TLS 1.3 pairing against a BoringSSL stand-in for adbd succeeded, with a wrong code failing cleanly. The harness sources are in `android-app/tools/adb-pairing-harness/` (not run in CI).
