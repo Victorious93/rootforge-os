@@ -281,7 +281,7 @@ A hub. The buttons call the **same** code as the dedicated ADB / Fastboot screen
 |---|---|
 | **Guide** | Read the cable, OTG, USB debugging, bootloader key-combo and first-RSA notes |
 | **Scan** | Refresh USB devices; grant permission; connect |
-| **ADB** | Device check, shell, packages, push/pull, file browser, APK backup, screen info, screenshot, screen recording, logcat |
+| **ADB** | Device check, shell, packages, push/pull, file browser, APK backup, phone health, screen info, screenshot, screen recording, logcat |
 | **Fastboot** | Partition info, unlock (`UNLOCK`), flash a library image (`FLASH <partition>`), reboot |
 | **Inspect** | See file kind, size, SHA-256 and sidecar claim. Type an expected hash to verify. Does not talk to the phone |
 | **Log** | The same saved command log as the bottom panel |
@@ -336,6 +336,10 @@ Needs the target in Android with USB debugging on, or in recovery sideload mode.
 
 1. **Push:** pick a library file and a path on the target.
 2. **Pull:** type the remote path and a name to save as.
+
+**Check the phone's health**
+
+On the ADB screen, **Phone health** → **Check** reads the battery (level, charging, power source, Android's health code, temperature, voltage, type and, where the phone shows it without root, charge cycles) and the free space on `/data` and shared storage. It warns when the battery is hot (45 °C or more), below 30% and not charging, reported as other than Good, or when internal storage is 90% full. A low or hot battery is a reason to wait before flashing. It only reads.
 
 **Browse the target's files**
 

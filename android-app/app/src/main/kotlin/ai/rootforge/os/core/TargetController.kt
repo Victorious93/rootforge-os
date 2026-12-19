@@ -607,6 +607,15 @@ class TargetController(
             }
         }
 
+    /** Battery and storage of the connected phone, read-only. */
+    suspend fun adbHealth(): Result<ai.rootforge.os.health.HealthReport> = operation("Phone health") {
+        log.command("adb shell dumpsys battery; df -k /data /sdcard")
+        val report = ai.rootforge.os.health.PhoneHealth.parse(requireAdb().shell(ai.rootforge.os.health.PhoneHealth.COMMAND, timeoutMs = 30_000).output)
+        report.rows().forEach { (k, v) -> log.out("$k: $v") }
+        report.warnings().forEach { log.warn(it) }
+        report
+    }
+
     suspend fun adbScreenInfo(): Result<Unit> = operation("Screen info") {
         val conn = requireAdb()
         log.command("adb shell wm size")

@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Phone health (2026-12-19)
+- ADB screen, phone app and desktop: **Phone health** reads `dumpsys battery`, `df -k /data /sdcard` and the kernel's charge-cycle count (where readable without root) in one read-only command, shows them in plain words, and warns about a hot, low or failing battery or full internal storage before you flash.
+- `:core` `PhoneHealth` parses all three (+3 tests).
+
 ### Install an app that comes in several APK files (2026-12-19)
 - **Install APK** now finds the split files that **Back up an app** saved next to a base APK (`<package>-split_*.apk`) and installs them all together: one `pm install-create` session on the phone app (write each part, commit, abandon on failure, staging files removed), `adb install-multiple -r` on the desktop. Before, a backed-up split app could not go back on.
 - `:core` `SplitInstall` matches only `<stem>-split_*.apk` names (a dot in the package is not a wildcard), reads the session id, and checks the staging path (+4 tests).

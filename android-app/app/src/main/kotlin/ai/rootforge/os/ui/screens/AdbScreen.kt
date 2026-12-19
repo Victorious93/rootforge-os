@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PlayArrow
@@ -59,6 +60,7 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
     var remotePath by rememberSaveable { mutableStateOf("/sdcard/Download/") }
     var pullPath by rememberSaveable { mutableStateOf("/sdcard/Download/") }
     var zip by remember { mutableStateOf<LibraryFile?>(null) }
+    var health by remember { mutableStateOf<ai.rootforge.os.health.HealthReport?>(null) }
     var browsePath by rememberSaveable { mutableStateOf("/sdcard") }
     var browsed by remember { mutableStateOf<String?>(null) }
     var entries by remember { mutableStateOf<List<ai.rootforge.os.files.RemoteEntry>>(emptyList()) }
@@ -118,6 +120,19 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
             )
             ActionButton("Back up APK", Icons.Filled.Download, enabled = ready && ai.rootforge.os.apk.ApkBackup.isValidPackage(backupPackage)) {
                 actions.adbBackupApk(backupPackage)
+            }
+        }
+
+        ForgeCard("Phone health", "Battery and storage of the connected phone", Icons.Filled.BatteryFull) {
+            ActionButton("Check", Icons.Filled.BatteryFull, enabled = ready) { actions.adbHealth { health = it } }
+            health?.let { report ->
+                for ((label, value) in report.rows()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(value, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                for (w in report.warnings()) Text(w, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         }
 
