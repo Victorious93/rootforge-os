@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ai.rootforge.os.device.rosterKey
+import ai.rootforge.os.usb.TargetMode
 
 class WirelessAdbTest {
     @Test
@@ -50,5 +52,21 @@ class WirelessAdbTest {
     @Test
     fun theCodeNeverReachesTheLogLine() {
         assertFalse(WirelessAdb.maskedPairLine("10.0.0.5:41111").contains(Regex("\\d{6}")))
+    }
+
+    @Test
+    fun wifiTargetIsKeyedByItsAddressAndNeverLooksLikeUsb() {
+        val t = WirelessAdb.target("192.168.1.23:37155")
+        assertEquals("192.168.1.23:37155", t.rosterKey())
+        assertEquals(TargetMode.ADB, t.mode)
+        assertTrue(t.hasPermission)
+        assertTrue(t.isWifi)
+        assertFalse(t.copy(deviceName = "/dev/bus/usb/001/004").isWifi)
+        assertEquals("192.168.1.23" to 37155, WirelessAdb.hostAndPort("192.168.1.23:37155"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun wifiTargetRefusesABadAddress() {
+        WirelessAdb.target("192.168.1.23")
     }
 }

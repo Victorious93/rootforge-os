@@ -226,13 +226,9 @@ class AppActionsImpl(
         app.approvals.answer(id, approve, typed)
     }
 
-    override fun wirelessPair(address: String, code: String) {
-        log.info("Wireless debugging pairing runs in the RootForge desktop app for now.")
-    }
+    override fun wirelessPair(address: String, code: String) { scope.launch { controller.pairWifi(address, code) } }
 
-    override fun wirelessConnect(address: String) {
-        log.info("Wireless debugging runs in the RootForge desktop app for now.")
-    }
+    override fun wirelessConnect(address: String) { scope.launch { controller.connectWifi(address) } }
 
     override fun mtkPrintGpt(then: (List<String>) -> Unit) {
         log.info("MediaTek support through mtkclient runs in the RootForge desktop app.")

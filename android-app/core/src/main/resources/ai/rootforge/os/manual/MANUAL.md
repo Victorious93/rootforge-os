@@ -246,9 +246,11 @@ Drawer → **Support table** (Android app and desktop client). It shows what Roo
 - Search matches maker, model or codename. Up to 60 models are shown at once.
 - A row says what is possible, not that RootForge was tested on that model.
 
-**Wireless debugging (desktop client only, Devices)**
+**Wireless debugging (Devices)**
 
-On the desktop client, Devices has a **Wireless debugging** card for Android 11 and newer. On the phone, open Developer options → Wireless debugging → **Pair device with pairing code**. Type the IP address and port it shows and the six-digit code, then tap **Pair** (`adb pair`). The code is never written to the log and is cleared after each try. Then type the address shown on the Wireless debugging screen itself (a different port) and tap **Connect** (`adb connect`). The phone then appears in Devices like a USB one. The Android app cannot pair another phone over Wi-Fi yet.
+Devices has a **Wireless debugging** card for target phones on Android 11 and newer. On the target phone, open Developer options → Wireless debugging → **Pair device with pairing code**. Type the IP address and port it shows and the six-digit code, then tap **Pair**. The code is never written to the log and is cleared after each try. Then type the address shown on the Wireless debugging screen itself (a different port) and tap **Connect**. Both phones must be on the same Wi-Fi network.
+
+On the desktop client the card runs the computer's own `adb pair` and `adb connect`, and the phone then appears in Devices like a USB one. The phone app does the same itself, with no adb: it pairs with the same encrypted exchange Android uses, then connects over TLS with its own debugging key, and the connected phone shows in Devices as **Wi-Fi** and its address. Pairing from the phone app needs Android 12 or newer on the phone running RootForge; connecting works on any phone RootForge supports. If Connect says the phone refused the encrypted connection, pair again, for example after the host was removed from the paired devices list on the Wireless debugging screen.
 
 ### Ask
 

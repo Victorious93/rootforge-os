@@ -26,7 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
-/** Android 11+ Wireless debugging through the host's adb (desktop client only). */
+/** Android 11+ Wireless debugging: the desktop uses the host's adb, the phone app its own TLS client. */
 @Composable
 fun WirelessAdbCard(actions: AppActions) {
     var pairAddress by rememberSaveable { mutableStateOf("") }
