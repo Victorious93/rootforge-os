@@ -236,6 +236,12 @@ class AppActionsImpl(
 
     override fun wirelessScan() = app.wirelessScanner.scan()
 
+    override fun portForwardAdd(reverse: Boolean, local: String, remote: String, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) {
+        log.info("Port forwarding runs in the RootForge desktop app.")
+    }
+    override fun portForwardList(then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) = Unit
+    override fun portForwardRemove(rule: ai.rootforge.os.forward.ForwardRule, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) = Unit
+
     override fun mtkPrintGpt(then: (List<String>) -> Unit) {
         log.info("MediaTek support through mtkclient runs in the RootForge desktop app.")
     }

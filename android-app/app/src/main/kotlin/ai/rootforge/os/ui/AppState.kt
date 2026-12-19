@@ -59,6 +59,8 @@ data class AppUiState(
     val mtkClient: Boolean = false,
     /** True on the desktop client, which can start scrcpy for live mirroring. */
     val screenMirror: Boolean = false,
+    /** True on the desktop client, which can set up adb forward / reverse through the host's adb. */
+    val portForward: Boolean = false,
     /**
      * VictorSuite Desktop mode. Null on the desktop client (hidden). On Android this is
      * always set, including the "not installed" hint, so a missing companion never crashes.
@@ -181,6 +183,11 @@ interface AppActions {
     /** Desktop: `mtk printgpt` (read-only). [then] gets the partition names. Android: logs that it is desktop-only. */
     fun mtkPrintGpt(then: (List<String>) -> Unit)
 
+    /** Desktop: `adb forward` (or `adb reverse`) for the connected target. [then] gets the rules now in place. */
+    fun portForwardAdd(reverse: Boolean, local: String, remote: String, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit)
+    fun portForwardList(then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit)
+    fun portForwardRemove(rule: ai.rootforge.os.forward.ForwardRule, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit)
+
     /** Desktop: `mtk r <partition>` into the library (read-only on the phone). */
     fun mtkBackupPartition(partition: String)
 
@@ -294,6 +301,9 @@ object NoopActions : AppActions {
     override fun wirelessScan() = Unit
     override fun wirelessConnect(address: String) = Unit
     override fun mtkPrintGpt(then: (List<String>) -> Unit) = Unit
+    override fun portForwardAdd(reverse: Boolean, local: String, remote: String, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) = Unit
+    override fun portForwardList(then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) = Unit
+    override fun portForwardRemove(rule: ai.rootforge.os.forward.ForwardRule, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) = Unit
     override fun mtkBackupPartition(partition: String) = Unit
     override fun scanUsb() = Unit
     override fun adbDeviceCheck() = Unit
