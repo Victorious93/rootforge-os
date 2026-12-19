@@ -212,6 +212,13 @@ class DesktopActions(
     override fun wirelessPair(address: String, code: String) { scope.launch { controller.wirelessPair(address, code) } }
     override fun wirelessConnect(address: String) { scope.launch { controller.wirelessConnect(address) } }
     override fun wirelessScan() { scope.launch { controller.wirelessScan() } }
+    override fun portForwardAdd(reverse: Boolean, local: String, remote: String, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) {
+        scope.launch { controller.portForwardAdd(reverse, local, remote); controller.portForwardList().onSuccess { then(it) } }
+    }
+    override fun portForwardList(then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) { scope.launch { controller.portForwardList().onSuccess { then(it) } } }
+    override fun portForwardRemove(rule: ai.rootforge.os.forward.ForwardRule, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) {
+        scope.launch { controller.portForwardRemove(rule); controller.portForwardList().onSuccess { then(it) } }
+    }
     override fun mtkPrintGpt(then: (List<String>) -> Unit) { scope.launch { controller.mtkPrintGpt().onSuccess { then(it) } } }
     override fun mtkBackupPartition(partition: String) { scope.launch { controller.mtkBackupPartition(partition) } }
     override fun scanUsb() = controller.scanUsb()

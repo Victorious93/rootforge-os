@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +62,9 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
     var pullPath by rememberSaveable { mutableStateOf("/sdcard/Download/") }
     var zip by remember { mutableStateOf<LibraryFile?>(null) }
     var health by remember { mutableStateOf<ai.rootforge.os.health.HealthReport?>(null) }
+    var computerPort by rememberSaveable { mutableStateOf("") }
+    var phonePort by rememberSaveable { mutableStateOf("") }
+    var forwards by remember { mutableStateOf<List<ai.rootforge.os.forward.ForwardRule>?>(null) }
     var browsePath by rememberSaveable { mutableStateOf("/sdcard") }
     var browsed by remember { mutableStateOf<String?>(null) }
     var entries by remember { mutableStateOf<List<ai.rootforge.os.files.RemoteEntry>>(emptyList()) }
@@ -133,6 +137,44 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
                     }
                 }
                 for (w in report.warnings()) Text(w, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+        }
+
+        if (state.portForward) {
+            ForgeCard("Port forwarding", "Reach a port on the phone from this computer, or the other way round", Icons.Filled.SwapHoriz) {
+                val pf = ai.rootforge.os.forward.PortForward
+                val computer = pf.endpoint(computerPort)
+                val phone = pf.endpoint(phonePort)
+                OutlinedTextField(
+                    computerPort, { computerPort = it.trim() }, Modifier.fillMaxWidth(),
+                    label = { Text("This computer (port)") }, singleLine = true,
+                    isError = computerPort.isNotEmpty() && !pf.isValidEndpoint(computer, phoneSide = false),
+                )
+                OutlinedTextField(
+                    phonePort, { phonePort = it.trim() }, Modifier.fillMaxWidth(),
+                    label = { Text("Phone (port, or localabstract:name)") }, singleLine = true,
+                    isError = phonePort.isNotEmpty() && !pf.isValidEndpoint(phone, phoneSide = true),
+                )
+                val valid = pf.isValidEndpoint(computer, phoneSide = false) && pf.isValidEndpoint(phone, phoneSide = true)
+                val tcpPhone = phone.startsWith("tcp:")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActionButton("Computer to phone", enabled = ready && valid) {
+                        actions.portForwardAdd(false, computer, phone) { forwards = it }
+                    }
+                    ActionButton("Phone to computer", enabled = ready && valid && tcpPhone) {
+                        actions.portForwardAdd(true, phone, computer) { forwards = it }
+                    }
+                    ActionButton("List", enabled = ready) { actions.portForwardList { forwards = it } }
+                }
+                val rules = forwards
+                if (rules != null && rules.isEmpty()) Text("No forwards for this phone.", style = MaterialTheme.typography.bodySmall)
+                for (rule in rules.orEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        val text = if (rule.reverse) "Phone ${rule.local} → computer ${rule.remote}" else "Computer ${rule.local} → phone ${rule.remote}"
+                        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        ActionButton("Remove", enabled = ready) { actions.portForwardRemove(rule) { forwards = it } }
+                    }
+                }
             }
         }
 

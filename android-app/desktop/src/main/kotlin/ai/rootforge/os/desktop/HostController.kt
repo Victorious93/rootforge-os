@@ -303,6 +303,35 @@ class HostController(
         entries
     }
 
+    // ----- port forwarding (adb forward / reverse) --------------------------------------------------
+
+    suspend fun portForwardAdd(reverse: Boolean, local: String, remote: String): Result<Unit> =
+        operation(if (reverse) "adb reverse" else "adb forward") {
+            val args = ai.rootforge.os.forward.PortForward.addArgs(reverse, local, remote)
+            log.command("adb ${args.joinToString(" ")}")
+            val r = adb(args, 15_000)
+            if (!r.ok) throw IOException(r.output.trim().ifBlank { "adb ${args[0]} failed" })
+            log.info(
+                if (reverse) "The phone's $local now reaches this computer's $remote."
+                else "This computer's $local now reaches the phone's $remote.",
+            )
+        }
+
+    suspend fun portForwardList(): Result<List<ai.rootforge.os.forward.ForwardRule>> = operation("List port forwards") {
+        val serial = activeSerial()
+        val fwd = adb(ai.rootforge.os.forward.PortForward.listArgs(false), 15_000)
+        val rev = adb(ai.rootforge.os.forward.PortForward.listArgs(true), 15_000)
+        ai.rootforge.os.forward.PortForward.parseList(fwd.output, false, serial) +
+            ai.rootforge.os.forward.PortForward.parseList(rev.output, true, serial)
+    }
+
+    suspend fun portForwardRemove(rule: ai.rootforge.os.forward.ForwardRule): Result<Unit> = operation("Remove port forward") {
+        val args = ai.rootforge.os.forward.PortForward.removeArgs(rule)
+        log.command("adb ${args.joinToString(" ")}")
+        val r = adb(args, 15_000)
+        if (!r.ok) throw IOException(r.output.trim().ifBlank { "adb ${args[0]} --remove failed" })
+    }
+
     suspend fun adbDeviceCheck(): Result<Unit> = operation("Device check") {
         loadAdbInfo(active ?: throw IOException("Not connected."))
         log.command("adb device check")
