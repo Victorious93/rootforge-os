@@ -57,6 +57,7 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
     var remotePath by rememberSaveable { mutableStateOf("/sdcard/Download/") }
     var pullPath by rememberSaveable { mutableStateOf("/sdcard/Download/") }
     var zip by remember { mutableStateOf<LibraryFile?>(null) }
+    var backupPackage by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("") }
 
     ScreenColumn {
@@ -92,6 +93,22 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
             OutlinedTextField(pullPath, { pullPath = it }, Modifier.fillMaxWidth(), label = { Text("Path to pull from target") }, singleLine = true)
             ActionButton("Pull into library", Icons.Filled.Download, enabled = ready && pullPath.startsWith("/") && !pullPath.endsWith("/")) {
                 actions.adbPull(pullPath, pullPath.substringAfterLast('/'))
+            }
+        }
+
+        ForgeCard("Back up an app", "Copies its APK files into the library (no app data)", Icons.Filled.Android) {
+            OutlinedTextField(
+                backupPackage, { backupPackage = it.trim() }, Modifier.fillMaxWidth(),
+                label = { Text("Package name, e.g. com.example.app") }, singleLine = true,
+                isError = backupPackage.isNotEmpty() && !ai.rootforge.os.apk.ApkBackup.isValidPackage(backupPackage),
+            )
+            Text(
+                "Use User apps under Shell to list package names. An app split into several APKs is saved as several files; keep them together.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ActionButton("Back up APK", Icons.Filled.Download, enabled = ready && ai.rootforge.os.apk.ApkBackup.isValidPackage(backupPackage)) {
+                actions.adbBackupApk(backupPackage)
             }
         }
 

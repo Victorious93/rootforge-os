@@ -7,6 +7,9 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Back up an app's APK (2026-12-19)
+- ADB screen, phone app and desktop: **Back up an app** runs `pm path <package>` and pulls the base APK and every split into the library (`<package>.apk`, `<package>-<split>.apk`). Read-only on the target; no app data. Bugjaeger and app-manager tools have this; RootForge did not.
+- `:core` `ApkBackup` checks the package name, keeps only plain absolute `.apk` paths from `pm path`, and names the library files (+5 tests).
 ### Find phones for Wireless debugging (2026-12-19)
 - The Wireless debugging card has **Find phones**: it lists the pairing and connect addresses that phones on the network advertise, and **Use** fills in the address, so nothing has to be typed but the six-digit code. The phone app uses Android's NSD (mDNS) for 8 seconds per tap; the desktop app runs `adb mdns services`.
 - `:core` `WirelessDiscovery` recognises `_adb-tls-pairing._tcp` and `_adb-tls-connect._tcp` in their usual spellings, parses `adb mdns services`, skips IPv6 and other services, and keeps one entry per phone and kind. The service name (which carries the phone's serial) is never shown or logged.

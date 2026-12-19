@@ -517,6 +517,18 @@ class TargetController(
         pullToLibrary(remotePath, saveAs)
     }
 
+    /** Copies an installed app's APK files (base and splits) into the library. Read-only on the target. */
+    suspend fun adbBackupApk(packageName: String): Result<List<LibraryFile>> = operation("Back up $packageName") {
+        if (!ai.rootforge.os.apk.ApkBackup.isValidPackage(packageName)) throw IOException("Type a package name such as com.example.app.")
+        val cmd = ai.rootforge.os.apk.ApkBackup.pmPathCommand(packageName)
+        log.command("adb shell $cmd")
+        val paths = ai.rootforge.os.apk.ApkBackup.parsePmPath(requireAdb().shell(cmd, timeoutMs = 30_000).output)
+        if (paths.isEmpty()) throw IOException("$packageName is not installed on the target (or pm path gave no APK).")
+        val saved = ai.rootforge.os.apk.ApkBackup.parts(packageName, paths).map { pullToLibrary(it.remotePath, it.saveAs) }
+        if (saved.size > 1) log.info("$packageName is a split app: keep all ${saved.size} files together to install it again.")
+        saved
+    }
+
     suspend fun adbDeviceCheck(): Result<Unit> = operation("Device check") {
         val target = activeTarget ?: throw IOException("No target connected.")
         loadAdbInfo(requireAdb(), target)
