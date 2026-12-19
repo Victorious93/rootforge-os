@@ -100,6 +100,7 @@ class DesktopActions(
     override fun adbInstall(file: LibraryFile) { scope.launch { controller.adbInstall(file) } }
     override fun adbPush(file: LibraryFile, remotePath: String) { scope.launch { controller.adbPush(file, remotePath) } }
     override fun adbPull(remotePath: String, saveAs: String) { scope.launch { controller.adbPull(remotePath, saveAs) } }
+    override fun adbBackupApk(packageName: String) { scope.launch { controller.adbBackupApk(packageName) } }
     override fun adbSideload(file: LibraryFile) { scope.launch { controller.adbSideload(file) } }
     override fun startLogcat(filter: String) = controller.startLogcat(filter)
     override fun stopLogcat() = controller.stopLogcat()

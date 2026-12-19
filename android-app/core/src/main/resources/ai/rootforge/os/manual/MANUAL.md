@@ -281,7 +281,7 @@ A hub. The buttons call the **same** code as the dedicated ADB / Fastboot screen
 |---|---|
 | **Guide** | Read the cable, OTG, USB debugging, bootloader key-combo and first-RSA notes |
 | **Scan** | Refresh USB devices; grant permission; connect |
-| **ADB** | Device check, shell, packages, push/pull, screen info, screenshot, screen recording, logcat |
+| **ADB** | Device check, shell, packages, push/pull, APK backup, screen info, screenshot, screen recording, logcat |
 | **Fastboot** | Partition info, unlock (`UNLOCK`), flash a library image (`FLASH <partition>`), reboot |
 | **Inspect** | See file kind, size, SHA-256 and sidecar claim. Type an expected hash to verify. Does not talk to the phone |
 | **Log** | The same saved command log as the bottom panel |
@@ -335,6 +335,12 @@ Needs the target in Android with USB debugging on, or in recovery sideload mode.
 
 1. **Push:** pick a library file and a path on the target.
 2. **Pull:** type the remote path and a name to save as.
+
+**Back up an app's APK**
+
+1. Under **Shell**, tap **User apps** to see package names.
+2. Type the package name in **Back up an app** and tap **Back up APK**.
+3. RootForge runs `pm path` and pulls each APK into the library: `<package>.apk`, plus one file per split for apps that ship in parts. Keep split files together, because installing the app again needs all of them. App data and settings are not included, and nothing changes on the target.
 
 **Sideload a zip**
 
