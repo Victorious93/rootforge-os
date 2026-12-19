@@ -121,6 +121,8 @@ interface AppActions {
     fun adbInstall(file: LibraryFile)
     fun adbPush(file: LibraryFile, remotePath: String)
     fun adbPull(remotePath: String, saveAs: String)
+    /** Lists one directory on the target for the file browser. [then] gets the entries. */
+    fun adbListDir(path: String, then: (List<ai.rootforge.os.files.RemoteEntry>) -> Unit)
     /** Copies an installed app's APK files (base and splits) from the target into the library. */
     fun adbBackupApk(packageName: String)
     fun adbSideload(file: LibraryFile)
@@ -254,6 +256,7 @@ object NoopActions : AppActions {
     override fun adbInstall(file: LibraryFile) = Unit
     override fun adbPush(file: LibraryFile, remotePath: String) = Unit
     override fun adbPull(remotePath: String, saveAs: String) = Unit
+    override fun adbListDir(path: String, then: (List<ai.rootforge.os.files.RemoteEntry>) -> Unit) = Unit
     override fun adbBackupApk(packageName: String) = Unit
     override fun adbSideload(file: LibraryFile) = Unit
     override fun startLogcat(filter: String) = Unit

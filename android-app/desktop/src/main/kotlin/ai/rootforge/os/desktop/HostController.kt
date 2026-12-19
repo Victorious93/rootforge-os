@@ -286,6 +286,16 @@ class HostController(
         saved
     }
 
+    /** Lists one directory on the target (`ls -la`), read-only. */
+    suspend fun adbListDir(path: String): Result<List<ai.rootforge.os.files.RemoteEntry>> = operation("List $path") {
+        val cmd = ai.rootforge.os.files.RemoteFiles.listCommand(path)
+        log.command("adb shell $cmd")
+        val r = adb(listOf("shell", cmd), 30_000)
+        val entries = ai.rootforge.os.files.RemoteFiles.parse(r.output)
+        if (entries.isEmpty() && !r.ok) throw IOException(r.output.trim().ifBlank { "ls failed" }.take(300))
+        entries
+    }
+
     suspend fun adbDeviceCheck(): Result<Unit> = operation("Device check") {
         loadAdbInfo(active ?: throw IOException("Not connected."))
         log.command("adb device check")
