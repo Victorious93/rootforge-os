@@ -169,6 +169,7 @@ private fun rememberDesktopUiState(
         wirelessScanning = wirelessScanning,
         mtkClient = true,
         screenMirror = true,
+        portForward = true,
     )
 }
 
