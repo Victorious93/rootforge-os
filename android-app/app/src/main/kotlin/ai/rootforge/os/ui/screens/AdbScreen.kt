@@ -37,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+private const val BROWSE_LIMIT = 200
+
 private val QUICK_COMMANDS = listOf(
     "getprop ro.product.model" to "Model",
     "pm list packages -3" to "User apps",
@@ -57,6 +59,13 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
     var remotePath by rememberSaveable { mutableStateOf("/sdcard/Download/") }
     var pullPath by rememberSaveable { mutableStateOf("/sdcard/Download/") }
     var zip by remember { mutableStateOf<LibraryFile?>(null) }
+    var browsePath by rememberSaveable { mutableStateOf("/sdcard") }
+    var browsed by remember { mutableStateOf<String?>(null) }
+    var entries by remember { mutableStateOf<List<ai.rootforge.os.files.RemoteEntry>>(emptyList()) }
+    val openDir: (String) -> Unit = { dir ->
+        browsePath = dir
+        actions.adbListDir(dir) { found -> entries = found; browsed = dir }
+    }
     var backupPackage by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("") }
 
@@ -109,6 +118,45 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
             )
             ActionButton("Back up APK", Icons.Filled.Download, enabled = ready && ai.rootforge.os.apk.ApkBackup.isValidPackage(backupPackage)) {
                 actions.adbBackupApk(backupPackage)
+            }
+        }
+
+        ForgeCard("Browse files", "Look through the target's folders and pull a file into the library", Icons.Filled.FolderOpen) {
+            OutlinedTextField(
+                browsePath, { browsePath = it }, Modifier.fillMaxWidth(),
+                label = { Text("Folder on the target") }, singleLine = true,
+                isError = browsePath.isNotEmpty() && !ai.rootforge.os.files.RemoteFiles.isValidPath(browsePath),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionButton("Open", Icons.Filled.FolderOpen, enabled = ready && ai.rootforge.os.files.RemoteFiles.isValidPath(browsePath)) { openDir(browsePath) }
+                ActionButton("Up", enabled = ready && ai.rootforge.os.files.RemoteFiles.parent(browsePath) != null) {
+                    ai.rootforge.os.files.RemoteFiles.parent(browsePath)?.let(openDir)
+                }
+            }
+            val shownDir = browsed
+            if (shownDir != null) {
+                if (entries.isEmpty()) {
+                    Text("Nothing here, or the target does not let this app read it.", style = MaterialTheme.typography.bodySmall)
+                }
+                for (e in entries.take(BROWSE_LIMIT)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        val detail = when {
+                            e.isDirectory -> "folder"
+                            e.isLink -> "link"
+                            else -> e.size?.let { ai.rootforge.os.core.humanSize(it) } ?: "special"
+                        }
+                        Text("${e.name}  ·  $detail", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        when {
+                            e.isDirectory || e.isLink -> ActionButton("Open", enabled = ready) { openDir(ai.rootforge.os.files.RemoteFiles.child(shownDir, e.name)) }
+                            e.isFile -> ActionButton("Pull", Icons.Filled.Download, enabled = ready) {
+                                actions.adbPull(ai.rootforge.os.files.RemoteFiles.child(shownDir, e.name), ai.rootforge.os.files.RemoteFiles.saveName(e.name))
+                            }
+                        }
+                    }
+                }
+                if (entries.size > BROWSE_LIMIT) {
+                    Text("Showing the first $BROWSE_LIMIT of ${entries.size}. Type a deeper folder to see more.", style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
 

@@ -529,6 +529,16 @@ class TargetController(
         saved
     }
 
+    /** Lists one directory on the target (`ls -la`), read-only. */
+    suspend fun adbListDir(path: String): Result<List<ai.rootforge.os.files.RemoteEntry>> = operation("List $path") {
+        val cmd = ai.rootforge.os.files.RemoteFiles.listCommand(path)
+        log.command("adb shell $cmd")
+        val r = requireAdb().shell(cmd, timeoutMs = 30_000)
+        val entries = ai.rootforge.os.files.RemoteFiles.parse(r.output)
+        if (entries.isEmpty() && r.exitCode != null && r.exitCode != 0) throw IOException(r.output.trim().ifBlank { "ls failed" }.take(300))
+        entries
+    }
+
     suspend fun adbDeviceCheck(): Result<Unit> = operation("Device check") {
         val target = activeTarget ?: throw IOException("No target connected.")
         loadAdbInfo(requireAdb(), target)

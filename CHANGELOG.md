@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Browse the target's files (2026-12-19)
+- ADB screen, phone app and desktop: **Browse files** lists a folder on the target (`ls -la`), opens subfolders, goes up, and pulls a file into the library. Read-only. Bugjaeger has a file browser; RootForge only had push and pull by typed path.
+- `:core` `RemoteFiles` parses toybox `ls -la` (files, folders, links, device nodes, names with spaces), quotes paths for the target's shell, and refuses relative paths and newlines (+4 tests).
+
 ### Back up an app's APK (2026-12-19)
 - ADB screen, phone app and desktop: **Back up an app** runs `pm path <package>` and pulls the base APK and every split into the library (`<package>.apk`, `<package>-<split>.apk`). Read-only on the target; no app data. Bugjaeger and app-manager tools have this; RootForge did not.
 - `:core` `ApkBackup` checks the package name, keeps only plain absolute `.apk` paths from `pm path`, and names the library files (+5 tests).
