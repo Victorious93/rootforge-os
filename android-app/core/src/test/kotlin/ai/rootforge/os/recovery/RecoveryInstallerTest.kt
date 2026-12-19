@@ -169,6 +169,26 @@ class RecoveryInstallerTest {
         assertTrue(thrown is IllegalArgumentException)
     }
 
+    @Test
+    fun aThisPhoneProbeWithoutSerialIsRefusedWhenTheLiveSuDumpHasOne() = runBlocking {
+        val env = env()
+        val probe = env.installer.probe(
+            RecoverySource.THIS_PHONE,
+            props - "ro.serialno",
+            listing,
+            "uid=0(root)",
+            0,
+        )
+        assertNull(probe.identity.serial)
+        val image = env.library.importStream("twrp.img", "ANDROID!".toByteArray().plus(ByteArray(32)).inputStream())
+        val session = FakeRootSession(listing, partitionBytes = 4096)
+        val result = runCatching { env.installer.install(session, probe, image, dryRun = true) }
+        val message = result.exceptionOrNull()!!.message!!
+        assertTrue(message, message.contains("not the one that was probed") && message.contains("nothing was written"))
+        assertFalse(session.pushed)
+        assertTrue(session.commands.none { it.startsWith("dd ") })
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun aDifferentPhoneAfterDetectWritesNothing() = runTest(UnconfinedTestDispatcher()) {
