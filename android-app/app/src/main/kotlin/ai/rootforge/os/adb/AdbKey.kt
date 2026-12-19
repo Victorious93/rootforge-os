@@ -19,6 +19,9 @@ interface AdbKey {
 
     /** The MD5 fingerprint of the key text, the value the target's "Allow USB debugging?" dialog shows. */
     fun fingerprint(): String
+
+    /** The same key pair, for the TLS client certificate a paired phone checks over Wi-Fi. */
+    fun tlsKeyPair(): KeyPair
 }
 
 class SoftwareAdbKey(private val keyPair: KeyPair, private val label: String = "rootforge@android") : AdbKey {
@@ -39,6 +42,8 @@ class SoftwareAdbKey(private val keyPair: KeyPair, private val label: String = "
     override fun publicKeyPayload(): ByteArray = AdbKeyFormat.publicKeyPayload(publicKey, label)
 
     internal fun keyPairForStorage(): KeyPair = keyPair
+
+    override fun tlsKeyPair(): KeyPair = keyPair
 
     override fun fingerprint(): String {
         val text = Base64.getEncoder().encode(AdbKeyFormat.encodePublicKey(publicKey))

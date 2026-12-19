@@ -2,6 +2,9 @@
 // Victorious Framework
 package ai.rootforge.os.adbwifi
 
+import ai.rootforge.os.usb.AttachedTarget
+import ai.rootforge.os.usb.TargetMode
+
 /**
  * Android 11+ Wireless debugging from the desktop client, through the host's own
  * `adb pair` and `adb connect`. The six-digit pairing code is shown on the phone
@@ -51,6 +54,38 @@ object WirelessAdb {
         return (o.contains("connected to") && !o.contains("failed") && !o.contains("cannot") && !o.contains("unable"))
     }
 
+    /** Device names of phones connected over Wi-Fi start with this, so they are never treated as USB devices. */
+    const val WIFI_DEVICE_PREFIX = "wifi:"
+
+    /**
+     * The roster entry for a phone connected over Wi-Fi from the phone app. Its key is the
+     * address, the serial adb itself gives a Wireless debugging connection.
+     */
+    fun target(address: String): AttachedTarget {
+        require(isValidAddress(address)) { "Not host:port" }
+        return AttachedTarget(
+            deviceName = WIFI_DEVICE_PREFIX + address,
+            vendorId = 0,
+            productId = 0,
+            mode = TargetMode.ADB,
+            interfaceId = null,
+            hasPermission = true,
+            serial = address,
+            product = "Wi-Fi $address",
+            manufacturer = null,
+        )
+    }
+
+    /** Splits a checked `host:port` into its parts. */
+    fun hostAndPort(address: String): Pair<String, Int> {
+        require(isValidAddress(address)) { "Not host:port" }
+        val i = address.lastIndexOf(':')
+        return address.substring(0, i) to address.substring(i + 1).toInt()
+    }
+
     /** The log line for a pair command, with the code hidden. */
     fun maskedPairLine(address: String): String = "adb pair $address ******"
 }
+
+/** True for a phone connected over Wi-Fi rather than a USB device. */
+val AttachedTarget.isWifi: Boolean get() = deviceName.startsWith(WirelessAdb.WIFI_DEVICE_PREFIX)

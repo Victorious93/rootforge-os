@@ -5,12 +5,8 @@ package ai.rootforge.os.adbwifi
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.KeyPair
-import java.security.KeyStore
-import java.security.cert.X509Certificate
-import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
-import javax.net.ssl.X509TrustManager
 
 /**
  * Opens the TLS 1.3 connection adbd's pairing service expects and runs [AdbPairing] over it.
@@ -29,18 +25,8 @@ object AdbPairingTls {
         fun export(socket: SSLSocket, label: String, length: Int): ByteArray
     }
 
-    fun sslContext(keyPair: KeyPair, provider: String? = null): SSLContext {
-        val cert = SelfSignedCertificate.create(keyPair)
-        val password = CharArray(0)
-        val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
-            load(null, null)
-            setKeyEntry("adb", keyPair.private, password, arrayOf(cert))
-        }
-        val kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(ks, password) }
-        val ctx = if (provider == null) SSLContext.getInstance("TLSv1.3") else SSLContext.getInstance("TLSv1.3", provider)
-        ctx.init(kmf.keyManagers, arrayOf(AnyServerCertificate), null)
-        return ctx
-    }
+    /** The same TLS setup as connecting (see [AdbTls]); the pairing server asks for any client certificate. */
+    fun sslContext(keyPair: KeyPair, provider: String? = null): SSLContext = AdbTls.sslContext(keyPair, provider)
 
     fun pair(
         host: String,
@@ -68,12 +54,5 @@ object AdbPairingTls {
             raw.close()
             AdbPairing.Result.Failed(e.message ?: e.javaClass.simpleName)
         }
-    }
-
-    /** See the class comment: SPAKE2, not the certificate, authenticates the phone. */
-    private object AnyServerCertificate : X509TrustManager {
-        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     }
 }

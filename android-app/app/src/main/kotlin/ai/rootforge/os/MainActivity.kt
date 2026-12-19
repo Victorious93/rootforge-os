@@ -98,6 +98,7 @@ private fun rememberAppUiState(app: RootForgeApp): AppUiState {
         targets = targets, link = link, info = info, busy = busy, progress = progress, library = library, buildCatalog = buildCatalog,
         logcatRunning = logcat, log = log, approvals = approvals, bridgeEnabled = bridge, autoConnect = auto,
         terminalApp = terminalApp, terminalHandoff = true, desktopMode = desktopMode,
+        wirelessAdb = true,
         nodeId = nodeId, paired = paired, pending = pending, adbFingerprint = fingerprint, appVersion = BuildConfig.VERSION_NAME,
         shizuku = shizuku, shizukuBusy = shizukuBusy, shizukuResult = shizukuResult,
         localSu = true,

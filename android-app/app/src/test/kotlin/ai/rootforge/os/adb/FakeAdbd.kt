@@ -31,6 +31,10 @@ class FakeAdbd(
     var authSignatureValid: Boolean? = null
     var publicKeyOffered: ByteArray? = null
     @Volatile var knownKey: RSAPublicKey? = null
+    /** Wireless debugging: answer CNXN with STLS, and send CNXN (no AUTH) once the host answers STLS. */
+    var requireTls: Boolean = false
+    /** The version the host sent in its STLS, when [requireTls] is set. */
+    @Volatile var hostStlsVersion: Int? = null
     private val token = ByteArray(20) { (it * 7 + 3).toByte() }
 
     private var service = ""
@@ -60,7 +64,8 @@ class FakeAdbd(
         val cmd = h.getInt(0); val a0 = h.getInt(4); val a1 = h.getInt(8); val len = h.getInt(12)
         val payload = if (len > 0) end.nextPacket() else ByteArray(0)
         when (cmd) {
-            AdbProtocol.A_CNXN -> sendAuthToken()
+            AdbProtocol.A_CNXN -> if (requireTls) reply(AdbProtocol.A_STLS, AdbProtocol.A_STLS_VERSION, 0) else sendAuthToken()
+            AdbProtocol.A_STLS -> { hostStlsVersion = a0; connected() }
             AdbProtocol.A_AUTH -> onAuth(a0, payload)
             AdbProtocol.A_OPEN -> onOpen(a0, String(payload).trimEnd('\u0000'))
             AdbProtocol.A_WRTE -> { reply(AdbProtocol.A_OKAY, localId, remoteId); onData(payload) }
