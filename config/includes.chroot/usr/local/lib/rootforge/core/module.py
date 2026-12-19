@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
+import sys
 from typing import List
 
 from rootforge.core.runner import exec_script
+from rootforge.core import module_catalog
 
 VALID_TARGETS = ("magisk", "kernelsu", "apatch", "zygisk", "xposed")
 MODULE_ID_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_.-]*$")
@@ -31,7 +34,7 @@ def valid_display_name(value: str) -> str:
 
 
 def add_parser(subparsers) -> None:
-    parser = subparsers.add_parser("module", help="Scaffold, lint, and build Android modules.", allow_abbrev=False)
+    parser = subparsers.add_parser("module", help="Scaffold, lint, build, and inspect Android module catalogs.", allow_abbrev=False)
     actions = parser.add_subparsers(dest="module_command", required=True)
     scaffold = actions.add_parser("scaffold", help="Create a module skeleton.", allow_abbrev=False)
     scaffold.add_argument("module_id", type=valid_module_id)
@@ -45,6 +48,17 @@ def add_parser(subparsers) -> None:
     build.add_argument("--install", action="store_true")
     build.add_argument("--framework", choices=("magisk", "kernelsu"), default="magisk")
     build.add_argument("--serial", default=None)
+    catalog = actions.add_parser("catalog", help="Read a local repository snapshot (JSON output).", allow_abbrev=False)
+    catalog.add_argument("path")
+    catalog.add_argument("--search", help="Filter by module name or id, case-insensitive.")
+    plan = actions.add_parser("plan", help="Resolve metadata-only dependencies (never installs).", allow_abbrev=False)
+    plan.add_argument("path")
+    plan.add_argument("module_id", type=valid_module_id)
+    plan.add_argument("--manager", choices=module_catalog.MANAGERS, required=True)
+    plan.add_argument("--api", type=int, help="Target Android API level.")
+    plan.add_argument("--abi", help="One target ABI (for example arm64-v8a).")
+    plan.add_argument("--device", help="Exact target model id.")
+    plan.add_argument("--manager-version", type=int, help="Target root manager version code.")
 
 
 def dispatch(args: argparse.Namespace) -> int:
@@ -61,4 +75,23 @@ def dispatch(args: argparse.Namespace) -> int:
         if args.serial:
             argv += ["--serial", args.serial]
         return exec_script("build_magisk_module.sh", argv)
+    if args.module_command in ("catalog", "plan"):
+        try:
+            snapshot = module_catalog.read_snapshot(args.path)
+            if args.module_command == "plan":
+                payload = module_catalog.plan(
+                    snapshot, args.module_id, manager=args.manager, api=args.api,
+                    abi=args.abi, device=args.device, manager_version=args.manager_version,
+                )
+            else:
+                query = (args.search or "").casefold()
+                payload = {**snapshot, "modules": [
+                    entry for entry in snapshot["modules"].values()
+                    if query in entry["id"].casefold() or query in entry["name"].casefold()
+                ]}
+            print(json.dumps(payload, indent=2))
+            return 3 if payload.get("blockers") else 0
+        except (module_catalog.CatalogError, OSError) as exc:
+            print(f"rootforge: error: {exc}", file=sys.stderr)
+            return 1
     raise AssertionError(f"unknown module command: {args.module_command!r}")
