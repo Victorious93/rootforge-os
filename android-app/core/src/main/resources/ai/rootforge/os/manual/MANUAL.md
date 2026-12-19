@@ -281,7 +281,7 @@ A hub. The buttons call the **same** code as the dedicated ADB / Fastboot screen
 |---|---|
 | **Guide** | Read the cable, OTG, USB debugging, bootloader key-combo and first-RSA notes |
 | **Scan** | Refresh USB devices; grant permission; connect |
-| **ADB** | Device check, shell, packages, push/pull, APK backup, screen info, screenshot, screen recording, logcat |
+| **ADB** | Device check, shell, packages, push/pull, file browser, APK backup, screen info, screenshot, screen recording, logcat |
 | **Fastboot** | Partition info, unlock (`UNLOCK`), flash a library image (`FLASH <partition>`), reboot |
 | **Inspect** | See file kind, size, SHA-256 and sidecar claim. Type an expected hash to verify. Does not talk to the phone |
 | **Log** | The same saved command log as the bottom panel |
@@ -335,6 +335,12 @@ Needs the target in Android with USB debugging on, or in recovery sideload mode.
 
 1. **Push:** pick a library file and a path on the target.
 2. **Pull:** type the remote path and a name to save as.
+
+**Browse the target's files**
+
+1. In **Browse files**, type a folder (it starts at `/sdcard`) and tap **Open**.
+2. Tap **Open** on a folder to go into it, or **Up** to go back.
+3. Tap **Pull** on a file to copy it into the library. Browsing only reads; nothing on the target changes. Folders that Android keeps private to other apps show as empty without root.
 
 **Back up an app's APK**
 
