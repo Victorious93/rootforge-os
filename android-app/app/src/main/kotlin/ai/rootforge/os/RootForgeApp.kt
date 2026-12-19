@@ -56,6 +56,7 @@ class RootForgeApp : Application(), FleetThemeHost {
     val buildCatalog by lazy { BuildCatalogStore(File(filesDir, "build-catalog")) }
     val usb by lazy { UsbHost(this) }
     val keyStore by lazy { AdbKeyStore(File(noBackupFilesDir, "adb")) }
+    val wirelessScanner by lazy { ai.rootforge.os.adb.AndroidWirelessScanner(this, appScope, log) }
     val approvals = ApprovalCenter(onNewRequest = { notifyApproval(it) })
     val controller by lazy {
         TargetController(
