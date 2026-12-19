@@ -337,6 +337,15 @@ Needs the target in Android with USB debugging on, or in recovery sideload mode.
 1. **Push:** pick a library file and a path on the target.
 2. **Pull:** type the remote path and a name to save as.
 
+**Port forwarding (desktop client)**
+
+On the desktop client, the ADB screen has **Port forwarding**. Type a port for this computer and one for the phone, then:
+
+- **Computer to phone** (`adb forward`): opening that port on this computer reaches the phone's port. The phone's side can also be `localabstract:<name>`, for example `localabstract:chrome_devtools_remote` to inspect Chrome on the phone.
+- **Phone to computer** (`adb reverse`): opening the phone's port reaches this computer, for example a dev server running on the PC.
+
+**List** shows the forwards for the connected phone, and **Remove** takes one off. They last until you remove them, unplug the phone or restart adb. The phone app cannot forward ports yet.
+
 **Browse the target's files**
 
 1. In **Browse files**, type a folder (it starts at `/sdcard`) and tap **Open**.

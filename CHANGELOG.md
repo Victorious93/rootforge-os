@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Port forwarding (desktop) (2026-12-19)
+- Desktop ADB screen: **Port forwarding** adds `adb forward` (computer to phone, phone side `tcp:` or `localabstract:`) and `adb reverse` (phone to computer), lists the rules for the connected phone and removes one. The phone app says it runs on the desktop: its own ADB client runs one stream at a time, and forwarding needs many.
+- `:core` `PortForward` checks endpoints (ports 1 to 65535, `localabstract:` only on the phone side), builds the adb arguments and parses `--list` output, keeping only the connected phone's forwards (+3 tests).
+
 ### Install an app that comes in several APK files (2026-12-19)
 - **Install APK** now finds the split files that **Back up an app** saved next to a base APK (`<package>-split_*.apk`) and installs them all together: one `pm install-create` session on the phone app (write each part, commit, abandon on failure, staging files removed), `adb install-multiple -r` on the desktop. Before, a backed-up split app could not go back on.
 - `:core` `SplitInstall` matches only `<stem>-split_*.apk` names (a dot in the package is not a wildcard), reads the session id, and checks the staging path (+4 tests).
