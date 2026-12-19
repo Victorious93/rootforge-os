@@ -145,6 +145,8 @@ private fun rememberDesktopUiState(
     val catalog by buildCatalog.loaded.collectAsState()
     val identities by controller.identities.collectAsState()
     val serialBusy by controller.serialBusy.collectAsState()
+    val wirelessFound by controller.wirelessFound.collectAsState()
+    val wirelessScanning by controller.wirelessScanning.collectAsState()
     val bridge by settings.bridgeEnabledFlow.collectAsState()
     val auto by settings.autoConnectFlow.collectAsState()
     val paired by pairing.paired.collectAsState()
@@ -163,6 +165,8 @@ private fun rememberDesktopUiState(
         identities = identities,
         serialBusy = serialBusy,
         wirelessAdb = true,
+        wirelessFound = wirelessFound,
+        wirelessScanning = wirelessScanning,
         mtkClient = true,
         screenMirror = true,
     )

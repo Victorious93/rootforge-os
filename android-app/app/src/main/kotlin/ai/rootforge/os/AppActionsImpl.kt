@@ -230,6 +230,8 @@ class AppActionsImpl(
 
     override fun wirelessConnect(address: String) { scope.launch { controller.connectWifi(address) } }
 
+    override fun wirelessScan() = app.wirelessScanner.scan()
+
     override fun mtkPrintGpt(then: (List<String>) -> Unit) {
         log.info("MediaTek support through mtkclient runs in the RootForge desktop app.")
     }
