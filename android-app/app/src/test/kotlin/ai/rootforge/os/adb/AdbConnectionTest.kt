@@ -116,4 +116,43 @@ class AdbConnectionTest {
             file.delete()
         }
     }
+
+    /** A pipe that records when the host switched to TLS; the TLS itself is tested in :core AdbTlsTest. */
+    private class TlsPipeEnd(val end: ai.rootforge.os.PipeEnd) : ai.rootforge.os.usb.BulkTransport by end, TlsUpgradable {
+        @Volatile var tlsStarted = false
+        override fun startTls() { tlsStarted = true }
+    }
+
+    @Test
+    fun wirelessDebuggingAnswersStlsThenSwitchesToTlsWithoutAuth() {
+        val pipe = Pipe()
+        val adbd = FakeAdbd(pipe.device)
+        adbd.requireTls = true
+        adbd.start()
+        val host = TlsPipeEnd(pipe.host)
+        AdbConnection(host, SoftwareAdbKey.generate()).use { conn ->
+            conn.connect(promptTimeoutMs = 5_000)
+            assertTrue(conn.connected)
+            assertTrue(host.tlsStarted)
+            assertEquals(AdbProtocol.A_STLS_VERSION, adbd.hostStlsVersion)
+            assertEquals(null, adbd.publicKeyOffered)
+            assertTrue(conn.banner.contains("Fake"))
+        }
+    }
+
+    @Test
+    fun stlsOnALinkThatCannotDoTlsFailsClearly() {
+        val pipe = Pipe()
+        val adbd = FakeAdbd(pipe.device)
+        adbd.requireTls = true
+        adbd.start()
+        AdbConnection(pipe.host, SoftwareAdbKey.generate()).use { conn ->
+            try {
+                conn.connect(promptTimeoutMs = 5_000)
+                fail("STLS over plain USB must be refused")
+            } catch (e: AdbException) {
+                assertTrue(e.message, e.message!!.contains("cannot do TLS"))
+            }
+        }
+    }
 }

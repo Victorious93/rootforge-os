@@ -49,7 +49,7 @@ data class AppUiState(
     val terminalApp: String = "",
     /** True where RootForge can launch another app (Android). Desktop has no hand-off. */
     val terminalHandoff: Boolean = false,
-    /** True on the desktop client, which can pair and connect Android 11+ Wireless debugging with the host's adb. */
+    /** Shows the Wireless debugging card: the desktop uses the host's adb, the phone app its own TLS client. */
     val wirelessAdb: Boolean = false,
     /** True on the desktop client, which can run the owner's mtkclient for MediaTek phones. */
     val mtkClient: Boolean = false,
@@ -162,10 +162,10 @@ interface AppActions {
 
     fun answerApproval(id: Long, approve: Boolean, typed: String)
 
-    /** Desktop: `adb pair <host:port> <code>`. The code is never logged. */
+    /** Pairs with a phone's "Pair device with pairing code" screen. The code is never logged. */
     fun wirelessPair(address: String, code: String)
 
-    /** Desktop: `adb connect <host:port>`. */
+    /** Connects to a paired phone's Wireless debugging address (`host:port`). */
     fun wirelessConnect(address: String)
     /** Desktop: `mtk printgpt` (read-only). [then] gets the partition names. Android: logs that it is desktop-only. */
     fun mtkPrintGpt(then: (List<String>) -> Unit)

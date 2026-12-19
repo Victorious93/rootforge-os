@@ -7,6 +7,11 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Wireless debugging from the phone app (2026-12-19)
+- The phone app's Devices screen now has the **Wireless debugging** card: **Pair** runs the `:core` pairing client (Android 12+ on the phone running RootForge, through `SSLSockets.exportKeyingMaterial`), and **Connect** opens ADB over TCP, answers the phone's STLS and continues over TLS 1.3 with the app's ADB key as the client certificate (no AUTH). The connected phone is listed in Devices as `Wi-Fi <address>`.
+- `:core` `AdbTls` (STLS constants, a TLS context that always offers the host certificate) and `AdbTcpSocket` (TCP that switches to TLS in place). adbd lists each paired key as an acceptable issuer; the stock JDK and Conscrypt key managers then offer no certificate, which a control test shows. `AdbPairingTls.sslContext` now uses the same context.
+- Checked locally against a BoringSSL stand-in for adbd's connect port (`android-app/tools/adb-pairing-harness/connect_server.cc`, CA list with an unrelated issuer, client certificate required): connected with the JDK's TLS and with Conscrypt, and the client certificate's key was the host key. Not run against a real phone.
+
 ### One-tap release note (2026-12-18)
 - New manual workflow `release-note.yml` ("Add release note"): Run workflow, tag defaults to `v0.3.1`. It puts `.github/release-notes/<tag>.md` at the top of that release's notes once, and changes nothing else. `.github/release-notes/v0.3.1.md` holds the "broken, use v0.3.2" note, so nobody has to paste it. This session cannot edit releases itself (GitHub answers 403), so the owner runs it.
 
