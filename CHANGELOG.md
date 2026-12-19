@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Back up an app's APK (2026-12-19)
+- ADB screen, phone app and desktop: **Back up an app** runs `pm path <package>` and pulls the base APK and every split into the library (`<package>.apk`, `<package>-<split>.apk`). Read-only on the target; no app data. Bugjaeger and app-manager tools have this; RootForge did not.
+- `:core` `ApkBackup` checks the package name, keeps only plain absolute `.apk` paths from `pm path`, and names the library files (+5 tests).
+
 ### Wireless debugging from the phone app (2026-12-19)
 - The phone app's Devices screen now has the **Wireless debugging** card: **Pair** runs the `:core` pairing client (Android 12+ on the phone running RootForge, through `SSLSockets.exportKeyingMaterial`), and **Connect** opens ADB over TCP, answers the phone's STLS and continues over TLS 1.3 with the app's ADB key as the client certificate (no AUTH). The connected phone is listed in Devices as `Wi-Fi <address>`.
 - `:core` `AdbTls` (STLS constants, a TLS context that always offers the host certificate) and `AdbTcpSocket` (TCP that switches to TLS in place). adbd lists each paired key as an acceptable issuer; the stock JDK and Conscrypt key managers then offer no certificate, which a control test shows. `AdbPairingTls.sslContext` now uses the same context.
