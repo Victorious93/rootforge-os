@@ -201,6 +201,8 @@ interface AppActions {
     /** Runs a checked debloat plan (dry run, or live after the typed phrase). [then] runs when it finishes. */
     fun debloatApply(plan: DebloatPlan.Ready, dryRun: Boolean, then: () -> Unit)
     fun adbScreenInfo()
+    /** Reads the connected phone's battery and storage. */
+    fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit)
     fun adbScreenshot()
 
     /** Desktop: opens a live scrcpy window for the connected target. Android: logs that it is desktop-only. */
@@ -311,6 +313,7 @@ object NoopActions : AppActions {
     override fun debloatScan(then: (DebloatScan) -> Unit) = Unit
     override fun debloatApply(plan: DebloatPlan.Ready, dryRun: Boolean, then: () -> Unit) = Unit
     override fun adbScreenInfo() = Unit
+    override fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit) = Unit
     override fun adbScreenshot() = Unit
     override fun mirrorScreen() = Unit
     override fun adbScreenRecord(seconds: Int) = Unit

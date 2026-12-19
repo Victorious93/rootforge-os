@@ -7,6 +7,9 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Phone health (2026-12-19)
+- ADB screen, phone app and desktop: **Phone health** reads `dumpsys battery`, `df -k /data /sdcard` and the kernel's charge-cycle count (where readable without root) in one read-only command, shows them in plain words, and warns about a hot, low or failing battery or full internal storage before you flash.
+- `:core` `PhoneHealth` parses all three (+3 tests).
 ### Port forwarding (desktop) (2026-12-19)
 - Desktop ADB screen: **Port forwarding** adds `adb forward` (computer to phone, phone side `tcp:` or `localabstract:`) and `adb reverse` (phone to computer), lists the rules for the connected phone and removes one. The phone app says it runs on the desktop: its own ADB client runs one stream at a time, and forwarding needs many.
 - `:core` `PortForward` checks endpoints (ports 1 to 65535, `localabstract:` only on the phone side), builds the adb arguments and parses `--list` output, keeping only the connected phone's forwards (+3 tests).
