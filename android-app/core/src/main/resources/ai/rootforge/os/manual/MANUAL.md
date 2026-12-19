@@ -330,6 +330,7 @@ Needs the target in Android with USB debugging on, or in recovery sideload mode.
 
 1. Import the APK.
 2. Tap **Install APK** and pick it.
+3. If the library also holds that app's split files from **Back up an app** (`<package>-split_….apk`), pick the base `<package>.apk`: RootForge installs the base and every split together.
 
 **Push or pull a file**
 

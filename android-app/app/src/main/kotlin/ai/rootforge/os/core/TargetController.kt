@@ -494,6 +494,8 @@ class TargetController(
 
     suspend fun adbInstall(apk: LibraryFile): Result<String> = operation("Install ${apk.name}") {
         val conn = requireAdb()
+        val splitNames = ai.rootforge.os.apk.SplitInstall.splitsFor(apk.name, library.files.value.map { it.name })
+        if (splitNames.isNotEmpty()) return@operation installSplitApp(conn, apk, splitNames)
         val remote = "/data/local/tmp/rf-install-${System.currentTimeMillis()}.apk"
         log.command("adb push ${apk.name} $remote")
         apk.file.inputStream().use { conn.push(it, apk.size, remote) { d, t -> setProgress("Pushing ${apk.name}", d, t) } }
@@ -503,6 +505,44 @@ class TargetController(
         conn.shell("rm -f '$remote'")
         if (!r.output.contains("Success")) throw IOException("pm install did not report Success")
         r.output.trim()
+    }
+
+    /** A base APK plus its splits from the library, in one `pm install-create` session. */
+    private fun installSplitApp(conn: AdbConnection, base: LibraryFile, splitNames: List<String>): String {
+        val parts = listOf(base) + splitNames.map { LibraryFile(it, library.fileFor(it)) }
+        log.info("${base.name} has ${splitNames.size} split file${if (splitNames.size == 1) "" else "s"} in the library; installing all ${parts.size} together.")
+        val stamp = System.currentTimeMillis()
+        val remotes = parts.indices.map { "/data/local/tmp/rf-install-$stamp-$it.apk" }
+        try {
+            parts.forEachIndexed { i, f ->
+                log.command("adb push ${f.name} ${remotes[i]}")
+                f.file.inputStream().use { conn.push(it, f.size, remotes[i]) { d, t -> setProgress("Pushing ${f.name}", d, t) } }
+            }
+            clearProgress()
+            val create = ai.rootforge.os.apk.SplitInstall.createCommand(parts.sumOf { it.size })
+            log.command("adb shell $create")
+            val session = ai.rootforge.os.apk.SplitInstall.parseSession(conn.shell(create, timeoutMs = 60_000).output)
+                ?: throw IOException("pm install-create did not start a session")
+            return try {
+                parts.forEachIndexed { i, f ->
+                    val write = ai.rootforge.os.apk.SplitInstall.writeCommand(session, i, f.size, remotes[i])
+                    log.command("adb shell $write")
+                    val w = conn.shell(write, timeoutMs = 300_000)
+                    if (!w.output.contains("Success")) throw IOException("pm install-write failed for ${f.name}: ${w.output.trim().take(200)}")
+                }
+                val commit = ai.rootforge.os.apk.SplitInstall.commitCommand(session)
+                log.command("adb shell $commit")
+                val r = conn.shell(commit, timeoutMs = 300_000) { log.out(it) }
+                if (!r.output.contains("Success")) throw IOException("pm install-commit did not report Success")
+                r.output.trim()
+            } catch (e: Exception) {
+                runCatching { conn.shell(ai.rootforge.os.apk.SplitInstall.abandonCommand(session)) }
+                throw e
+            }
+        } finally {
+            clearProgress()
+            runCatching { conn.shell("rm -f " + remotes.joinToString(" ") { "'$it'" }) }
+        }
     }
 
     suspend fun adbPush(file: LibraryFile, remotePath: String): Result<Unit> = operation("Push ${file.name}") {
