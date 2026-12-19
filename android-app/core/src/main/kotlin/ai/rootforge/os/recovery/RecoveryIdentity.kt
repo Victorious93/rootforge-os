@@ -56,6 +56,20 @@ data class RecoveryIdentity(
                 PROP_LINE.matchEntire(line.trim())?.let { it.groupValues[1] to it.groupValues[2] }
             }.toMap()
 
+        /**
+         * Props for a THIS_PHONE Detect. The live re-check runs `su -c getprop`,
+         * which can read `ro.serialno`. An app's own `getprop` cannot: SELinux
+         * hides `serialno_prop` from untrusted_app since Android 8. Detect must
+         * keep the su dump, or the same-phone check sees a missing serial on
+         * the probe and a present one on the live phone, and refuses every
+         * dry-run and write.
+         */
+        fun thisPhoneProps(suDump: String?, appDump: String?): Map<String, String> {
+            val su = suDump?.let { parseGetprop(it) }.orEmpty()
+            if (su.isNotEmpty()) return su
+            return appDump?.let { parseGetprop(it) }.orEmpty()
+        }
+
         private fun parseTri(raw: String?): Boolean? = when (raw?.trim()?.lowercase()) {
             "1", "true", "yes" -> true
             "0", "false", "no" -> false

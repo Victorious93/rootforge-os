@@ -53,6 +53,29 @@ class RecoveryLayoutTest {
     }
 
     @Test
+    fun thisPhoneDetectKeepsTheSuDumpSerialTheAppCannotRead() {
+        // App getprop on Android 8+ has no serial; su getprop does. Detect
+        // must keep the su dump so the later same-phone check can match.
+        val appDump = """
+            [ro.product.device]: [olive]
+            [ro.build.product]: [olive]
+        """.trimIndent()
+        val suDump = """
+            [ro.product.device]: [olive]
+            [ro.build.product]: [olive]
+            [ro.serialno]: [OLIVE1234]
+        """.trimIndent()
+        val props = RecoveryIdentity.thisPhoneProps(suDump, appDump)
+        val probed = RecoveryIdentity.fromProps(props)
+        val live = RecoveryIdentity.fromProps(RecoveryIdentity.parseGetprop(suDump))
+        assertEquals("OLIVE1234", probed.serial)
+        assertTrue(probed.samePhone(live))
+        val appOnly = RecoveryIdentity.fromProps(RecoveryIdentity.thisPhoneProps(null, appDump))
+        assertNull(appOnly.serial)
+        assertFalse(appOnly.samePhone(live))
+    }
+
+    @Test
     fun blankSerialnoDoesNotHideBootSerial() {
         val blank = RecoveryIdentity.fromProps(
             aOnlyProps + mapOf("ro.serialno" to "", "ro.boot.serialno" to "BOOT9999"),

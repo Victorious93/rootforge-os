@@ -1062,10 +1062,18 @@ class TargetController(
     }
 
     private fun localGetprop(): Map<String, String> {
-        val dump = runCatching {
+        // The live re-check is `su -c getprop`. An app's own getprop cannot read
+        // ro.serialno on Android 8+, so Detect must use the same su dump.
+        val suDump = runCatching {
+            ai.rootforge.os.recovery.ProcessCapture.run(
+                RecoveryCommands.suArgv(RecoveryCommands.getpropDump()),
+                15_000,
+            ).output
+        }.getOrNull()
+        val appDump = runCatching {
             ai.rootforge.os.recovery.ProcessCapture.run(listOf("getprop"), 8_000).output
         }.getOrNull()
-        val parsed = dump?.let { ai.rootforge.os.recovery.RecoveryIdentity.parseGetprop(it) }.orEmpty()
+        val parsed = ai.rootforge.os.recovery.RecoveryIdentity.thisPhoneProps(suDump, appDump)
         if (parsed.isNotEmpty()) return parsed
         return mapOf(
             "ro.product.device" to android.os.Build.DEVICE,
