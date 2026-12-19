@@ -255,8 +255,15 @@ class HostController(
     }
 
     suspend fun adbInstall(apk: LibraryFile): Result<String> = operation("Install ${apk.name}") {
-        log.command("adb install -r ${apk.name}")
-        val r = adb(listOf("install", "-r", apk.file.absolutePath), 300_000)
+        val splitNames = ai.rootforge.os.apk.SplitInstall.splitsFor(apk.name, library.files.value.map { it.name })
+        val r = if (splitNames.isEmpty()) {
+            log.command("adb install -r ${apk.name}")
+            adb(listOf("install", "-r", apk.file.absolutePath), 300_000)
+        } else {
+            log.info("${apk.name} has ${splitNames.size} split file${if (splitNames.size == 1) "" else "s"} in the library; installing all ${splitNames.size + 1} together.")
+            log.command("adb install-multiple -r ${apk.name} ${splitNames.joinToString(" ")}")
+            adb(listOf("install-multiple", "-r", apk.file.absolutePath) + splitNames.map { library.fileFor(it).absolutePath }, 300_000)
+        }
         log.out(r.output)
         if (!r.output.contains("Success") && !r.ok) throw IOException("adb install failed")
         r.output.trim()
