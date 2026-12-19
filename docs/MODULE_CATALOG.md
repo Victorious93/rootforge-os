@@ -1,0 +1,89 @@
+# Offline module catalog and dependency planning
+
+Part of [#123](https://github.com/Victorious93/rootforge-os/issues/123).
+RootForge already manages local installed-module inventory in Android's **Modules → This phone** tab;
+the existing **Repositories** tab is browser links only. This first catalog slice adds an offline
+CLI reader and dependency planner. It does not replace Android's module inventory or change
+its current installation and confirmation gates.
+
+## Usage
+
+From a RootForge checkout:
+
+```sh
+export PYTHONPATH="$PWD/config/includes.chroot/usr/local/lib"
+python3 -m rootforge.core.cli module catalog /path/to/modules.json
+python3 -m rootforge.core.cli module catalog /path/to/modules.json --search utility
+python3 -m rootforge.core.cli module plan /path/to/modules.json example_id \
+  --manager magisk --api 34 --abi arm64-v8a --device 'exact model id' --manager-version 27000
+```
+
+Supply a local, previously obtained `modules.json`; RootForge does not fetch URLs or refresh
+a snapshot in this slice. Use the actual target's manager version code/API/model/ABI instead of the
+example values. Both commands emit JSON. Exit status 0 means the read completed or the metadata
+closure resolved, 1 means the file/schema/arguments failed validation (argparse itself uses 2),
+and 3 means a plan was blocked by absent, ambiguous, cyclic or incompatible dependencies.
+Existing CLI module audit logging remains in place.
+
+## Supported metadata
+
+An MRepo-style v1 snapshot with repository `id`, `name`, `metadata.version = 1`, and `modules[]`;
+each usable module has `id`, `name`, `version`, `versionCode` and a matching artifact in
+`versions[]` with an HTTPS `zipUrl`. Older versions are not substituted for the advertised
+current version. A module whose ID does not match RootForge's existing module-ID rule
+(additionally capped at 128 characters here) is rejected; rejected entries are visible by index
+and reason. Duplicate valid module IDs or duplicate JSON keys reject the whole snapshot.
+Missing or inconsistent release metadata does not become an installable package.
+
+The plan uses declared `require` dependencies, `minApi` / `maxApi`, manager-specific
+`min` / `max` version constraints, `arch` and `devices`. Top-level `require`,
+`arch` and `devices` take precedence over manager-specific fields, including an
+explicit empty list. The declared dependency closure is ordered dependencies-first
+and deliberately includes dependencies regardless of whether they are already installed.
+A missing target value blocks when the metadata declares a corresponding constraint.
+Only Magisk, KernelSU and APatch can be selected; this is an input selection, not device detection.
+
+Safety and scope:
+
+- Local regular files, bounded to 4 MiB, 4,096 entries, 128 releases per entry and
+  bounded dependency lists; no network, subprocesses, device writes or archive extraction.
+- The snapshot's SHA-256 identifies its contents. It is **not** an artifact checksum,
+  signature, source authenticity, freshness proof or an endorsement of a module.
+- Untrusted repository `verified` flags are not interpreted as trust.
+- `install_authorized` is always false, even for a successful plan. A plan checks only
+  supported declared constraints; missing/unsupported metadata does not establish compatibility.
+  No implicit download, execution, reboot, conflict analysis or installed-state reconciliation.
+- Other repository formats and manager namespaces (including KernelSU Next) are not supported yet.
+
+## Provenance and validation
+
+Original RootForge Python implementation; no MMRL source, dependencies or module binaries were copied.
+Format reference: [MMRL-Util documentation](https://mmrl.dev/guide/mmrl-util/),
+[declared dependency/manager metadata](https://mmrl.dev/guide/mmrl-util/repo-json), and
+[Magisk-Modules-Alt-Repo v1 index](https://github.com/Magisk-Modules-Alt-Repo/json-v2/blob/main/json/modules.json).
+The observed index was fetched as a source fixture (not committed); its Git blob SHA was
+`9923c0be194b717bc2ac4ff3fe9c25b56c267b1e` and its full
+UTF-8 snapshot SHA-256 was
+`6d35cb9466faf4ee63ef15b4b17a397016a449be509ee4e930230c2d6207e654`.
+111/117 module entries were parsed. Six were rejected (one existing ID rule, five absent
+matching current releases); one real dependency closure was blocked due to a rejected
+dependency. No actual module was downloaded or run.
+
+Focused tests:
+
+```sh
+PYTHONPATH=config/includes.chroot/usr/local/lib python3 -m unittest discover -s tests -p 'test_module_catalog.py' -v
+```
+
+The entire shell/Python suite and lint must still be run in a complete checkout/CI.
+No physical Android test or Android app build is claimed for this CLI-only slice.
+
+## Remaining #123 work
+
+1. Finish pinned upstream source/license review before importing any code.
+2. Add explicit repository configuration, authenticated/pinned refresh and atomic offline cache.
+3. Add archive inspection, artifact digest verification, conflict planning and installed-state reconciliation.
+4. Extend shared Kotlin core and the Android UI rather than copying CLI code or exposing arbitrary shell.
+5. Add typed capability/plan operations to RootForge's existing paired bridge, DCA,
+   VictorSuite and VictorLinux; keep all actual device changes bound to explicit local approval.
+6. Verify on physical devices and only then enable additional lifecycle operations.
