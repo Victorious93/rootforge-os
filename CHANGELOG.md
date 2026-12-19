@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Install an app that comes in several APK files (2026-12-19)
+- **Install APK** now finds the split files that **Back up an app** saved next to a base APK (`<package>-split_*.apk`) and installs them all together: one `pm install-create` session on the phone app (write each part, commit, abandon on failure, staging files removed), `adb install-multiple -r` on the desktop. Before, a backed-up split app could not go back on.
+- `:core` `SplitInstall` matches only `<stem>-split_*.apk` names (a dot in the package is not a wildcard), reads the session id, and checks the staging path (+4 tests).
+
 ### Browse the target's files (2026-12-19)
 - ADB screen, phone app and desktop: **Browse files** lists a folder on the target (`ls -la`), opens subfolders, goes up, and pulls a file into the library. Read-only. Bugjaeger has a file browser; RootForge only had push and pull by typed path.
 - `:core` `RemoteFiles` parses toybox `ls -la` (files, folders, links, device nodes, names with spaces), quotes paths for the target's shell, and refuses relative paths and newlines (+4 tests).
