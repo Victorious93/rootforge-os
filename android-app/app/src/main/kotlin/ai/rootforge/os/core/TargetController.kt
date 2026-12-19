@@ -2,6 +2,13 @@ package ai.rootforge.os.core
 
 import ai.rootforge.os.adb.AdbConnection
 import ai.rootforge.os.adb.AdbKeyStore
+import ai.rootforge.os.adb.AdbTcpTransport
+import ai.rootforge.os.adbwifi.AdbPairing
+import ai.rootforge.os.adbwifi.AdbPairingTls
+import ai.rootforge.os.adbwifi.AdbTcpSocket
+import ai.rootforge.os.adbwifi.AdbTls
+import ai.rootforge.os.adbwifi.WirelessAdb
+import ai.rootforge.os.adbwifi.isWifi
 import ai.rootforge.os.device.DeviceIdentityParser
 import ai.rootforge.os.device.DeviceRoster
 import ai.rootforge.os.device.SerialMask
@@ -45,7 +52,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,8 +84,13 @@ class TargetController(
     private val openTransport: (AttachedTarget) -> BulkTransport = { usb.open(it) },
     private val localPackages: () -> Set<String> = { emptySet() },
     private val canRunLocalSu: Boolean = false,
+    /** Wireless debugging pairing needs TLS keying-material export (Android 12+). Null: this phone cannot pair. */
+    private val pairExporter: AdbPairingTls.KeyingMaterialExporter? = null,
 ) {
-    val targets: StateFlow<List<AttachedTarget>> = usb.targets
+    /** The phone connected over Wi-Fi, if any. It is listed with the USB devices but never opened over USB. */
+    private val wifiTargetState = MutableStateFlow<List<AttachedTarget>>(emptyList())
+    val targets: StateFlow<List<AttachedTarget>> = combine(usb.targets, wifiTargetState) { usbList, wifi -> usbList + wifi }
+        .stateIn(scope, SharingStarted.Eagerly, usb.targets.value)
 
     private val linkState = MutableStateFlow<LinkState>(LinkState.Disconnected)
     val link: StateFlow<LinkState> = linkState.asStateFlow()
@@ -122,6 +137,7 @@ class TargetController(
 
     private fun disconnectUnlocked() {
         val live = activeTarget != null || adb != null || fastboot != null || sahara != null
+        if (activeTarget?.isWifi == true) wifiTargetState.value = emptyList()
         logcatStop = true
         adb?.close(); adb = null
         fastboot?.close(); fastboot = null
@@ -136,15 +152,16 @@ class TargetController(
     /** Drops the link if the connected device was unplugged or re-enumerated (a reboot). */
     fun onTargetsChanged(current: List<AttachedTarget>) {
         val active = activeTarget
-        if (active != null && current.none { it.deviceName == active.deviceName && it.mode == active.mode }) {
+        if (active != null && !active.isWifi && current.none { it.deviceName == active.deviceName && it.mode == active.mode }) {
             log.warn("The target disconnected (or changed mode).")
             disconnect()
         }
-        identityState.value = DeviceRoster.prune(identityState.value, current)
+        identityState.value = DeviceRoster.prune(identityState.value, current + wifiTargetState.value)
         scope.launch { identifyAttached() }
     }
 
     suspend fun connect(target: AttachedTarget): Result<Unit> {
+        if (target.isWifi) return connectWifi(target.serial.orEmpty())
         if (!target.hasPermission) {
             requestPermission(target)
             return Result.failure(IOException("USB permission needed: accept the Android prompt, then connect again."))
@@ -189,9 +206,77 @@ class TargetController(
         }
     }
 
+    // ----- Wireless debugging (Android 11+ targets) -------------------------------------------------------
+
+    /**
+     * Pairs with a phone's "Pair device with pairing code" screen. The code is never logged.
+     * Pairing stores this host's ADB key on the phone; connect to the Wireless debugging
+     * address (a different port) afterwards.
+     */
+    suspend fun pairWifi(address: String, code: String): Result<Unit> {
+        if (!WirelessAdb.isValidAddress(address) || !WirelessAdb.isValidCode(code)) {
+            return Result.failure(IOException("Type the IP address and port from the pairing screen, and its six-digit code."))
+        }
+        val exporter = pairExporter
+        if (exporter == null) {
+            val msg = "Pairing over Wi-Fi needs Android 12 or newer on this phone. Pair from the RootForge desktop app, then connect from here."
+            log.error(msg)
+            return Result.failure(IOException(msg))
+        }
+        return operationOn(null, "Pairing over Wi-Fi") {
+            val (host, port) = WirelessAdb.hostAndPort(address)
+            val key = keyStore.loadOrCreate()
+            log.command(WirelessAdb.maskedPairLine(address))
+            when (val r = AdbPairingTls.pair(host, port, code, key.tlsKeyPair(), key.publicKeyPayload(), exporter)) {
+                is AdbPairing.Result.Paired ->
+                    log.info("Paired. Now connect to the address shown on the Wireless debugging screen itself (not the pairing port).")
+                is AdbPairing.Result.Failed -> throw IOException(r.reason)
+            }
+        }
+    }
+
+    /** Connects to a paired phone's Wireless debugging address over TLS. */
+    suspend fun connectWifi(address: String): Result<Unit> {
+        if (!WirelessAdb.isValidAddress(address)) return Result.failure(IOException("Type the address as IP:port."))
+        val target = WirelessAdb.target(address)
+        val key = target.rosterKey()
+        val blocked = serialLock.connectRefusal(key)
+        if (blocked != null) {
+            val msg = "Finish the current action ($blocked) before connecting another device."
+            log.error(msg)
+            return Result.failure(IOException(msg))
+        }
+        return operationOn(key, "Connecting to $address over Wi-Fi") {
+            linkState.value = LinkState.Connecting("Opening $address")
+            var published = false
+            try {
+                val (host, port) = WirelessAdb.hostAndPort(address)
+                val adbKey = keyStore.loadOrCreate()
+                val transport = AdbTcpTransport(AdbTcpSocket.connect(host, port), AdbTls.sslContext(adbKey.tlsKeyPair()))
+                synchronized(transportGate) {
+                    val other = serialLock.otherBusyAction(key)
+                    if (other != null) {
+                        transport.close()
+                        throw IOException("Finish the current action ($other) before connecting another device.")
+                    }
+                    disconnectUnlocked()
+                    activeTarget = target
+                    wifiTargetState.value = listOf(target)
+                    transportEpochValue++
+                    published = true
+                }
+                connectAdb(transport, target)
+            } catch (e: Exception) {
+                if (published) disconnect()
+                linkState.value = LinkState.Failed(e.message ?: e.javaClass.simpleName)
+                throw e
+            }
+        }
+    }
+
     private fun connectAdb(transport: BulkTransport, target: AttachedTarget) {
         val conn = AdbConnection(transport, keyStore.loadOrCreate())
-        log.command("adb connect (USB ${target.vidPid})")
+        log.command(if (target.isWifi) "adb connect ${target.serial} (Wi-Fi)" else "adb connect (USB ${target.vidPid})")
         conn.connect(onAuthPrompt = {
             log.warn("Look at the target screen: tap Allow USB debugging (tick Always allow to remember this host).")
             linkState.value = LinkState.Connecting("Waiting for you to allow USB debugging on the target")
@@ -275,7 +360,7 @@ class TargetController(
 
     suspend fun identifyAttached(force: Boolean = false) {
         val current = usb.targets.value
-        identityState.value = DeviceRoster.prune(identityState.value, current)
+        identityState.value = DeviceRoster.prune(identityState.value, current + wifiTargetState.value)
         for (target in current) {
             if (target.mode == TargetMode.UNKNOWN) continue
             if (!force && !DeviceRoster.needsIdentify(target, identityState.value)) continue

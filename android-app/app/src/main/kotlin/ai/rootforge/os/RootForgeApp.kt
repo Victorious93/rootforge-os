@@ -62,6 +62,7 @@ class RootForgeApp : Application(), FleetThemeHost {
             usb, log, library, approvals, keyStore, appScope,
             localPackages = { installedManagerPackages() },
             canRunLocalSu = true,
+            pairExporter = ai.rootforge.os.adb.AndroidKeyingMaterial.exporterOrNull(),
         )
     }
     val pairing by lazy {

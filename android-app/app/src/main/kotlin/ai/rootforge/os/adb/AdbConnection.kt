@@ -60,6 +60,23 @@ class AdbConnection(
                     connected = true
                     return@synchronized
                 }
+                AdbProtocol.A_STLS -> {
+                    // A paired phone over Wireless debugging: answer STLS and continue in TLS.
+                    // The phone then checks this host's key and sends CNXN; there is no AUTH.
+                    val tls = transport as? TlsUpgradable ?: throw AdbException(
+                        "The target asked for an encrypted (Wireless debugging) connection on a link that cannot do TLS.",
+                    )
+                    send(AdbProtocol.A_STLS, AdbProtocol.A_STLS_VERSION, 0, ByteArray(0))
+                    try {
+                        tls.startTls()
+                    } catch (e: java.io.IOException) {
+                        throw AdbException(
+                            "The phone refused the encrypted connection (${e.message ?: e.javaClass.simpleName}). " +
+                                "Pair this phone first: Wireless debugging > Pair device with pairing code.",
+                        )
+                    }
+                    deadline = System.currentTimeMillis() + 10_000
+                }
                 A_AUTH -> {
                     if (msg.arg0 != AdbProtocol.AUTH_TOKEN) continue
                     when {

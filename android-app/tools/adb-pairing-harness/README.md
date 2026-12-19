@@ -25,4 +25,14 @@ RF_CONSCRYPT_JAR=/path/to/conscrypt-openjdk-uber-2.5.2.jar \
 ./gradlew :core:test --tests 'ai.rootforge.os.adbwifi.AdbPairingTest' --rerun
 ```
 
+- `connect_server.cc` is a one-shot stand-in for adbd's Wireless debugging connect port:
+  CNXN in the clear, STLS both ways, a TLS 1.3 server that requires a client certificate
+  and lists an unrelated issuer (adbd lists one per paired key), then CNXN over TLS.
+
+```
+g++ -O1 -I<boringssl>/include connect_server.cc <build>/libssl.a <build>/libcrypto.a -lpthread -o connect_server
+./connect_server 47131 &
+RF_CONNECT_SERVER_PORT=47131 [RF_CONSCRYPT_JAR=...] ./gradlew :core:test --tests 'ai.rootforge.os.adbwifi.AdbTlsTest' --rerun
+```
+
 Set `RF_PAIR_EXPECT=failed` and give the server a different code to check the wrong-code path.

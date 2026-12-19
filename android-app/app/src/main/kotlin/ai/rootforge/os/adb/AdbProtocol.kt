@@ -13,6 +13,9 @@ object AdbProtocol {
     const val A_CLSE = 0x45534c43
     const val A_WRTE = 0x45545257
     const val A_AUTH = 0x48545541
+    /** Wireless debugging: the phone asks the host to switch to TLS (see ai.rootforge.os.adbwifi.AdbTls). */
+    const val A_STLS = ai.rootforge.os.adbwifi.AdbTls.A_STLS
+    const val A_STLS_VERSION = ai.rootforge.os.adbwifi.AdbTls.A_STLS_VERSION
 
     const val AUTH_TOKEN = 1
     const val AUTH_SIGNATURE = 2
@@ -24,7 +27,7 @@ object AdbProtocol {
 
     fun commandName(cmd: Int): String = when (cmd) {
         A_SYNC -> "SYNC"; A_CNXN -> "CNXN"; A_OPEN -> "OPEN"; A_OKAY -> "OKAY"
-        A_CLSE -> "CLSE"; A_WRTE -> "WRTE"; A_AUTH -> "AUTH"
+        A_CLSE -> "CLSE"; A_WRTE -> "WRTE"; A_AUTH -> "AUTH"; A_STLS -> "STLS"
         else -> "0x%08x".format(cmd)
     }
 
