@@ -20,6 +20,7 @@ object AndroidKeyingMaterial {
         override fun export(socket: javax.net.ssl.SSLSocket, label: String, length: Int): ByteArray {
             if (!SSLSockets.isSupportedSocket(socket)) throw java.io.IOException("This phone's TLS socket cannot export keying material.")
             return SSLSockets.exportKeyingMaterial(socket, label, null, length)
+                ?: throw java.io.IOException("The TLS session gave no keying material to pair with.")
         }
     }
 }
