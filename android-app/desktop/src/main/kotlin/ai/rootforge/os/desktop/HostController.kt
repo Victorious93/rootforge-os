@@ -85,6 +85,10 @@ class HostController(
     val logcatRunning: StateFlow<Boolean> = logcatState.asStateFlow()
     private val identityState = MutableStateFlow<Map<String, ai.rootforge.os.device.DeviceIdentity>>(emptyMap())
     val identities: StateFlow<Map<String, ai.rootforge.os.device.DeviceIdentity>> = identityState.asStateFlow()
+    private val wirelessFoundState = MutableStateFlow<List<ai.rootforge.os.adbwifi.WirelessService>>(emptyList())
+    val wirelessFound: StateFlow<List<ai.rootforge.os.adbwifi.WirelessService>> = wirelessFoundState.asStateFlow()
+    private val wirelessScanningState = MutableStateFlow(false)
+    val wirelessScanning: StateFlow<Boolean> = wirelessScanningState.asStateFlow()
     private val serialLock = SerialOpLock()
     val serialBusy: StateFlow<Map<String, String>> = serialLock.busyMap
     private val transportGate = Any()
@@ -420,6 +424,26 @@ class HostController(
         if (!r.ok || !ai.rootforge.os.adbwifi.WirelessAdb.pairSucceeded(r.output)) throw IOException("Pairing did not succeed. Check the address and the six-digit code on the phone; the code changes each time.")
         log.info("Paired. Now connect to the address shown under Wireless debugging (not the pairing port).")
     }.onFailure { log.error(it.message ?: "pair failed") }
+
+    /** `adb mdns services`: phones advertising Wireless debugging on this network. */
+    suspend fun wirelessScan(): Result<Unit> = runCatching {
+        val exe = tools.adb ?: throw IOException("adb not found on PATH / ANDROID_HOME.")
+        if (wirelessScanningState.value) return@runCatching
+        wirelessScanningState.value = true
+        try {
+            log.command("adb mdns services")
+            val r = withContext(Dispatchers.IO) { runner.run(exe, listOf("mdns", "services"), 15_000) }
+            val found = ai.rootforge.os.adbwifi.WirelessDiscovery.parseAdbMdnsServices(r.output)
+            wirelessFoundState.value = found
+            log.info(
+                if (found.isEmpty()) "No Wireless debugging phones found. Turn on Wireless debugging on the phone, on the same network as this computer; " +
+                    "for pairing, keep its Pair device with pairing code screen open. Older adb versions may not support mdns."
+                else "Found ${found.size} Wireless debugging service${if (found.size == 1) "" else "s"}. Tap Use to fill in the address.",
+            )
+        } finally {
+            wirelessScanningState.value = false
+        }
+    }.onFailure { log.error(it.message ?: "mdns scan failed") }
 
     suspend fun wirelessConnect(address: String): Result<Unit> = runCatching {
         val exe = tools.adb ?: throw IOException("adb not found on PATH / ANDROID_HOME.")
