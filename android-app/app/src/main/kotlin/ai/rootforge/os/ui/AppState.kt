@@ -51,6 +51,10 @@ data class AppUiState(
     val terminalHandoff: Boolean = false,
     /** Shows the Wireless debugging card: the desktop uses the host's adb, the phone app its own TLS client. */
     val wirelessAdb: Boolean = false,
+    /** Wireless debugging services found by the last Find phones scan. */
+    val wirelessFound: List<ai.rootforge.os.adbwifi.WirelessService> = emptyList(),
+    /** True while a Find phones scan runs. */
+    val wirelessScanning: Boolean = false,
     /** True on the desktop client, which can run the owner's mtkclient for MediaTek phones. */
     val mtkClient: Boolean = false,
     /** True on the desktop client, which can start scrcpy for live mirroring. */
@@ -169,6 +173,9 @@ interface AppActions {
 
     /** Connects to a paired phone's Wireless debugging address (`host:port`). */
     fun wirelessConnect(address: String)
+
+    /** Looks for Wireless debugging phones on the local network (mDNS). Fills [AppUiState.wirelessFound]. */
+    fun wirelessScan()
     /** Desktop: `mtk printgpt` (read-only). [then] gets the partition names. Android: logs that it is desktop-only. */
     fun mtkPrintGpt(then: (List<String>) -> Unit)
 
@@ -281,6 +288,7 @@ object NoopActions : AppActions {
     override fun rebootCustomRecovery(probe: RecoveryProbe) = Unit
     override fun answerApproval(id: Long, approve: Boolean, typed: String) = Unit
     override fun wirelessPair(address: String, code: String) = Unit
+    override fun wirelessScan() = Unit
     override fun wirelessConnect(address: String) = Unit
     override fun mtkPrintGpt(then: (List<String>) -> Unit) = Unit
     override fun mtkBackupPartition(partition: String) = Unit

@@ -83,6 +83,8 @@ private fun rememberAppUiState(app: RootForgeApp): AppUiState {
     val auto = app.settings.autoConnectFlow.collectAsStateWithLifecycle().value
     val terminalApp = app.settings.terminalAppFlow.collectAsStateWithLifecycle().value
     val desktopMode = app.desktopMode.collectAsStateWithLifecycle().value
+    val wirelessFound = app.wirelessScanner.found.collectAsStateWithLifecycle().value
+    val wirelessScanning = app.wirelessScanner.scanning.collectAsStateWithLifecycle().value
     val paired = app.pairing.paired.collectAsStateWithLifecycle().value
     val pending = app.pairing.pending.collectAsStateWithLifecycle().value
     val fingerprint = app.adbFingerprint.collectAsStateWithLifecycle().value
@@ -99,6 +101,8 @@ private fun rememberAppUiState(app: RootForgeApp): AppUiState {
         logcatRunning = logcat, log = log, approvals = approvals, bridgeEnabled = bridge, autoConnect = auto,
         terminalApp = terminalApp, terminalHandoff = true, desktopMode = desktopMode,
         wirelessAdb = true,
+        wirelessFound = wirelessFound,
+        wirelessScanning = wirelessScanning,
         nodeId = nodeId, paired = paired, pending = pending, adbFingerprint = fingerprint, appVersion = BuildConfig.VERSION_NAME,
         shizuku = shizuku, shizukuBusy = shizukuBusy, shizukuResult = shizukuResult,
         localSu = true,
