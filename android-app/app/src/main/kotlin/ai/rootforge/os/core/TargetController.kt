@@ -616,6 +616,34 @@ class TargetController(
         report
     }
 
+    /** Play Integrity check-up of the connected phone. Read-only: getprop, getenforce, pm list packages. */
+    suspend fun adbIntegrityCheckup(): Result<ai.rootforge.os.integrity.IntegrityCheckup> = operation("Play Integrity check-up") {
+        log.command("adb shell getprop; getenforce; pm list packages")
+        val report = ai.rootforge.os.integrity.PlayIntegrityCheckup.parse(
+            requireAdb().shell(ai.rootforge.os.integrity.PlayIntegrityCheckup.COMMAND, timeoutMs = 30_000).output,
+        )
+        logIntegrityCheckup(report)
+        report
+    }
+
+    /** Play Integrity check-up of this phone, read without ADB. Read-only. */
+    suspend fun localIntegrityCheckup(): Result<ai.rootforge.os.integrity.IntegrityCheckup> = operation("Play Integrity check-up (this phone)") {
+        log.command("getprop; getenforce; pm list packages")
+        val out = ai.rootforge.os.recovery.ProcessCapture.run(
+            listOf("sh", "-c", ai.rootforge.os.integrity.PlayIntegrityCheckup.COMMAND), 30_000,
+        ).output
+        val report = ai.rootforge.os.integrity.PlayIntegrityCheckup.parse(
+            ai.rootforge.os.integrity.PlayIntegrityCheckup.dropUntrustedPackageList(out),
+        )
+        logIntegrityCheckup(report)
+        report
+    }
+
+    private fun logIntegrityCheckup(report: ai.rootforge.os.integrity.IntegrityCheckup) {
+        report.logLines().forEach { log.out(it) }
+        log.info(ai.rootforge.os.integrity.PlayIntegrityCheckup.ESTIMATE_NOTE)
+    }
+
     suspend fun adbScreenInfo(): Result<Unit> = operation("Screen info") {
         val conn = requireAdb()
         log.command("adb shell wm size")

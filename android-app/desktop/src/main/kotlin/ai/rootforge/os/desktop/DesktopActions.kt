@@ -269,6 +269,13 @@ class DesktopActions(
     override fun adbListPackages(thirdPartyOnly: Boolean) { scope.launch { controller.adbListPackages(thirdPartyOnly) } }
     override fun adbScreenInfo() { scope.launch { controller.adbScreenInfo() } }
     override fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit) { scope.launch { controller.adbHealth().onSuccess { then(it) } } }
+    override fun integrityCheckup(thisPhone: Boolean, then: (ai.rootforge.os.integrity.IntegrityCheckup) -> Unit) {
+        if (thisPhone) {
+            log.info("On the computer, connect the phone over ADB and use Check connected phone.")
+            return
+        }
+        scope.launch { controller.adbIntegrityCheckup().onSuccess { then(it) } }
+    }
     override fun adbScreenshot() { scope.launch { controller.adbScreenshot() } }
     override fun fastbootPartitionInfo() { scope.launch { controller.fastbootPartitionInfo() } }
     override fun inspectLibraryFile(file: LibraryFile): FileInspection = controller.inspectLibraryFile(file)

@@ -58,6 +58,7 @@ fun RootScreen(state: AppUiState, actions: AppActions) {
 
     ScreenColumn {
         RootUnlockChecks(state, actions)
+        IntegrityCheckupCard(state, actions)
 
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf("One-Tap Root", "Manual steps").forEachIndexed { idx, label ->
