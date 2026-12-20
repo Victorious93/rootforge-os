@@ -181,7 +181,7 @@ interface AppActions {
     fun probeCustomRecovery(then: (List<RecoveryProbe>) -> Unit)
     /** Official TWRP + PitchBlack listings for these codenames. Network, only on tap. [project] limits the lookup. */
     fun lookupOfficialRecoveries(codenames: List<String>, project: RecoveryProject? = null, then: (List<RecoveryOffer>) -> Unit)
-    fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile) -> Unit)
+    fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile, RecoveryOffer) -> Unit)
     fun installCustomRecovery(probe: RecoveryProbe, file: LibraryFile, dryRun: Boolean, publishedMd5: String?, publishedSha256: String?)
     fun rebootCustomRecovery(probe: RecoveryProbe)
 
@@ -318,7 +318,7 @@ object NoopActions : AppActions {
     override fun rebootThisPhone() = Unit
     override fun probeCustomRecovery(then: (List<RecoveryProbe>) -> Unit) = Unit
     override fun lookupOfficialRecoveries(codenames: List<String>, project: RecoveryProject?, then: (List<RecoveryOffer>) -> Unit) = Unit
-    override fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile) -> Unit) = Unit
+    override fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile, RecoveryOffer) -> Unit) = Unit
     override fun installCustomRecovery(probe: RecoveryProbe, file: LibraryFile, dryRun: Boolean, publishedMd5: String?, publishedSha256: String?) = Unit
     override fun rebootCustomRecovery(probe: RecoveryProbe) = Unit
     override fun answerApproval(id: Long, approve: Boolean, typed: String) = Unit

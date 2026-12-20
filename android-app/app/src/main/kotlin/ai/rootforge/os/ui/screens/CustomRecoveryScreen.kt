@@ -132,9 +132,11 @@ fun CustomRecoveryScreen(state: AppUiState, actions: AppActions, prefill: Catalo
                 Text("No files listed yet. Lookup is https-only and runs only when you tap it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 offers.forEach { offer ->
-                    OfferRow(offer, idle, actions) { downloaded ->
+                    OfferRow(offer, idle, actions) { downloaded, checked ->
                         image = downloaded
-                        fromOffer = offer
+                        // The download fetched TWRP's published checksums: keep them for the install check too.
+                        offers = offers.map { if (it.downloadUrl == checked.downloadUrl) checked else it }
+                        fromOffer = checked
                     }
                 }
             }
@@ -149,8 +151,9 @@ fun CustomRecoveryScreen(state: AppUiState, actions: AppActions, prefill: Catalo
                 val inspect = actions.inspectLibraryFile(f)
                 KeyValueRow("SHA-256", inspect.sha256)
                 fromOffer?.md5?.let { KeyValueRow("Published MD5", it) }
+                fromOffer?.sha256?.let { KeyValueRow("Published SHA-256", it) }
                 if (fromOffer?.hasPgpSignature == true) {
-                    NoticeCard("TWRP also published a PGP signature for this file. This app checks MD5 when present, always shows SHA-256, and does not verify PGP (no bundled keyring).")
+                    NoticeCard("TWRP also published a PGP signature for this file. This app checks the published MD5 and SHA-256 when present, always shows the file's SHA-256, and does not verify PGP (no bundled keyring).")
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -244,7 +247,7 @@ private fun ProbeDetails(probe: RecoveryProbe) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OfferRow(offer: RecoveryOffer, idle: Boolean, actions: AppActions, onDownloaded: (LibraryFile) -> Unit) {
+private fun OfferRow(offer: RecoveryOffer, idle: Boolean, actions: AppActions, onDownloaded: (LibraryFile, RecoveryOffer) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(offer.title, style = MaterialTheme.typography.bodyMedium)
         Text(
@@ -254,6 +257,7 @@ private fun OfferRow(offer: RecoveryOffer, idle: Boolean, actions: AppActions, o
                 offer.version?.let { "v$it" },
                 offer.payload.name,
                 offer.md5?.let { "md5 ${it.take(8)}…" },
+                offer.sha256?.let { "sha256 ${it.take(8)}…" },
             ).joinToString(" · "),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
