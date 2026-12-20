@@ -165,6 +165,10 @@ interface AppActions {
     fun oneTapRootFlash(probe: ai.rootforge.os.root.RootDeviceProbe, backup: ai.rootforge.os.root.RootBackupRecord, patchedImage: LibraryFile, partition: String, manager: RootManager)
     fun oneTapRootVerify(manager: RootManager, then: (ai.rootforge.os.root.RootVerifyResult) -> Unit)
     fun oneTapRootUndo(probe: ai.rootforge.os.root.RootDeviceProbe?, backup: ai.rootforge.os.root.RootBackupRecord)
+    fun rescueCheck(then: (ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>) -> Unit)
+    fun rescueFixModules(fix: ai.rootforge.os.rescue.ModuleFix)
+    fun rescueRestore(fileName: String)
+    fun rescueSwitchSlot()
 
     /** Pixel helper: checks an imported factory image zip against the SHA-256 copied from Google's page. Runs off the phone. */
     fun pixelVerifyFactoryZip(zip: LibraryFile, sha256: String, then: (ai.rootforge.os.core.DigestCheck) -> Unit) = Unit
@@ -329,6 +333,11 @@ object NoopActions : AppActions {
     override fun oneTapRootFlash(probe: ai.rootforge.os.root.RootDeviceProbe, backup: ai.rootforge.os.root.RootBackupRecord, patchedImage: LibraryFile, partition: String, manager: RootManager) = Unit
     override fun oneTapRootVerify(manager: RootManager, then: (ai.rootforge.os.root.RootVerifyResult) -> Unit) = Unit
     override fun oneTapRootUndo(probe: ai.rootforge.os.root.RootDeviceProbe?, backup: ai.rootforge.os.root.RootBackupRecord) = Unit
+
+    override fun rescueCheck(then: (ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>) -> Unit) = Unit
+    override fun rescueFixModules(fix: ai.rootforge.os.rescue.ModuleFix) = Unit
+    override fun rescueRestore(fileName: String) = Unit
+    override fun rescueSwitchSlot() = Unit
     override fun buildModule(spec: ModuleSpec, then: (BuiltModule) -> Unit) = Unit
     override fun installModule(file: LibraryFile, manager: RootManager) = Unit
     override fun refreshLocalRoot() = Unit

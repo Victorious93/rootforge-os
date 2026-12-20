@@ -898,6 +898,124 @@ class HostController(
             oneTapRootEngine().undoOneTap(probe, backup)
         }
 
+    // ----- Bootloop rescue ---------------------------------------------------------------------------------
+
+    suspend fun rescueCheck(): Result<Pair<ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>>> =
+        operation("Bootloop rescue: check phone") { rescueEngine().check() }
+
+    suspend fun rescueFixModules(fix: ai.rootforge.os.rescue.ModuleFix): Result<Unit> =
+        operation("Bootloop rescue: ${fix.label}") { rescueEngine().fixModules(fix) }
+
+    suspend fun rescueRestore(fileName: String): Result<Unit> =
+        operation("Bootloop rescue: put back $fileName") { rescueEngine().restoreStock(fileName) }
+
+    suspend fun rescueSwitchSlot(): Result<String> =
+        operation("Bootloop rescue: switch boot copy") { rescueEngine().switchSlot() }
+
+    private fun rescueEngine(): ai.rootforge.os.rescue.BootloopRescueEngine =
+        ai.rootforge.os.rescue.BootloopRescueEngine(library, approvals, log, DesktopBootloopRescueBridge())
+
+    private inner class DesktopBootloopRescueBridge : ai.rootforge.os.rescue.BootloopRescueBridge {
+        private fun adbStateOfActive(): String? {
+            val exe = tools.adb ?: return null
+            val out = runner.run(exe, listOf("devices", "-l"), 15_000).output
+            val serial = active?.serial
+            val lines = out.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("List of devices") }
+            val line = if (serial != null) lines.firstOrNull { it.substringBefore(' ') == serial } else lines.firstOrNull()
+            return line?.split(Regex("\\s+"))?.getOrNull(1)
+        }
+
+        override suspend fun probe(): ai.rootforge.os.rescue.RescueProbeFacts {
+            val target = active ?: return ai.rootforge.os.rescue.RescueProbeFacts(connectedMode = null)
+            if (target.mode == TargetMode.FASTBOOT) {
+                val vars = getvarAll()
+                return ai.rootforge.os.rescue.RescueProbeFacts(
+                    connectedMode = TargetMode.FASTBOOT,
+                    identity = DeviceIdentityParser.fromFastboot(vars, target).toTargetIdentity(),
+                    fastbootVars = vars,
+                )
+            }
+            if (target.mode != TargetMode.ADB) return ai.rootforge.os.rescue.RescueProbeFacts(connectedMode = target.mode)
+            val state = adbStateOfActive()
+            if (state != null && state != "device" && state != "recovery" && state != "sideload") {
+                return ai.rootforge.os.rescue.RescueProbeFacts(connectedMode = TargetMode.ADB, adbState = state)
+            }
+            fun sh(vararg cmd: String): String = runCatching { adb(listOf("shell") + cmd, 15_000).output }.getOrDefault("")
+            val props = DeviceIdentityParser.parseGetpropDump(sh("getprop"))
+            val identity = DeviceIdentityParser.fromAdb(props, "", target)
+            val shellRoot = sh("id").contains("uid=0")
+            val rooted = shellRoot || sh("su", "-c", "id").contains("uid=0")
+            val modules = if (rooted) {
+                val out = if (shellRoot) sh("ls", "-1", "/data/adb/modules") else sh("su", "-c", "'ls -1 /data/adb/modules'")
+                ai.rootforge.os.rescue.RescueModeDetector.parseModuleList(out)
+            } else emptyList()
+            val magisk = if (rooted) {
+                (if (shellRoot) sh("magisk", "-V") else sh("su", "-c", "'magisk -V'")).trim().let { it.isNotEmpty() && it.all(Char::isDigit) }
+            } else false
+            return ai.rootforge.os.rescue.RescueProbeFacts(
+                connectedMode = TargetMode.ADB,
+                adbState = state,
+                bootCompleted = props["sys.boot_completed"],
+                bootAnimStopped = props["init.svc.bootanim"]?.trim()?.let { it == "stopped" },
+                identity = identity.toTargetIdentity(),
+                rootShell = rooted,
+                shellIsRoot = shellRoot,
+                moduleNames = modules,
+                hasMagisk = magisk,
+            )
+        }
+
+        override suspend fun adbShell(command: String): ai.rootforge.os.rescue.RescueShellResult {
+            val r = adb(listOf("shell", command), 120_000)
+            return ai.rootforge.os.rescue.RescueShellResult(r.output, r.ok)
+        }
+
+        override suspend fun adbRebootBootloader() {
+            log.command("adb reboot bootloader")
+            val r = adb(listOf("reboot", "bootloader"), 30_000)
+            if (!r.ok) throw IOException(r.output.ifBlank { "adb reboot bootloader failed" })
+        }
+
+        override suspend fun waitForFastboot(timeoutMs: Long): Boolean {
+            val wantSerial = active?.serial?.takeIf { it.isNotBlank() && !it.contains(':') }
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (System.currentTimeMillis() < deadline) {
+                val fbExe = tools.fastboot ?: return false
+                val found = HostDevices.parseFastboot(runner.run(fbExe, listOf("devices"), 5_000).output)
+                val match = if (wantSerial != null) found.firstOrNull { it.serial == wantSerial } else found.firstOrNull()
+                if (match != null) {
+                    active = match
+                    linkState.value = LinkState.Connected(TargetMode.FASTBOOT, match.publicLabel())
+                    return true
+                }
+                kotlinx.coroutines.delay(1500)
+            }
+            return false
+        }
+
+        override suspend fun fastbootGetvarAll(): Map<String, String> = getvarAll()
+
+        override suspend fun fastbootFlash(partition: String, image: LibraryFile) {
+            log.command("fastboot flash $partition ${image.name}")
+            val r = fastboot(listOf("flash", partition, image.file.absolutePath), 600_000)
+            log.out(r.output)
+            if (!r.ok) throw IOException(r.output.ifBlank { "fastboot flash failed" })
+        }
+
+        override suspend fun fastbootSetActive(slot: String) {
+            require(slot == "a" || slot == "b") { "bad slot" }
+            val r = fastboot(listOf("set_active", slot), 30_000)
+            log.out(r.output)
+            if (!r.ok) throw IOException(r.output.ifBlank { "fastboot set_active failed" })
+        }
+
+        override suspend fun fastbootReboot() {
+            log.command("fastboot reboot")
+            val r = fastboot(listOf("reboot"), 30_000)
+            if (!r.ok) throw IOException(r.output.ifBlank { "fastboot reboot failed" })
+        }
+    }
+
     private fun oneTapRootEngine(): ai.rootforge.os.root.OneTapRootEngine =
         ai.rootforge.os.root.OneTapRootEngine(library, approvals, log, DesktopOneTapRootBridge())
 

@@ -170,6 +170,21 @@ class DesktopActions(
     override fun oneTapRootUndo(probe: ai.rootforge.os.root.RootDeviceProbe?, backup: ai.rootforge.os.root.RootBackupRecord) {
         scope.launch { controller.oneTapRootUndo(probe, backup) }
     }
+    override fun rescueCheck(then: (ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>) -> Unit) {
+        scope.launch { controller.rescueCheck().onSuccess { (d, b) -> then(d, b) } }
+    }
+
+    override fun rescueFixModules(fix: ai.rootforge.os.rescue.ModuleFix) {
+        scope.launch { controller.rescueFixModules(fix) }
+    }
+
+    override fun rescueRestore(fileName: String) {
+        scope.launch { controller.rescueRestore(fileName) }
+    }
+
+    override fun rescueSwitchSlot() {
+        scope.launch { controller.rescueSwitchSlot() }
+    }
 
 
     override fun pixelVerifyFactoryZip(zip: LibraryFile, sha256: String, then: (ai.rootforge.os.core.DigestCheck) -> Unit) {
