@@ -236,7 +236,7 @@ id
 **Settings:**
 - **Zygisk**: Enable
 - **Enforce DenyList**: Enable
-- **Hide Magisk app**: For banking apps
+- **Hide Magisk app**: removed in Magisk 31.1; uninstall the Magisk app after setup instead
 
 **DenyList Configuration:**
 - Google Play Services
@@ -425,7 +425,7 @@ fastboot flashing lock
 
 ### Security
 
-1. **Hide Magisk** for sensitive apps
+1. **Keep the Magisk app out of sight** for sensitive apps (uninstall it after setup; Magisk 31.1 removed "Hide Magisk app")
 2. **Configure DenyList** properly
 3. **Only trusted modules**
 4. **Keep Magisk updated**

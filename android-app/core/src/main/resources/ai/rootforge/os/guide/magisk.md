@@ -282,7 +282,7 @@ Open Magisk > Settings:
 - Recovery Mode: Enable if using custom recovery
 
 **App Tab:**
-- Hide Magisk app: Recommended for banking apps
+- Hide Magisk app: removed in Magisk 31.1; to keep the Magisk app out of sight, uninstall it after setting up root and modules
 - Restore images: Keep enabled
 - Grant root to shell: Enable for ADB root
 
@@ -297,7 +297,7 @@ Configure superuser access:
 - Superuser access: Apps only
 - Multiuser mode: Owner only
 - Mount namespace mode: Isolated (recommended)
-- Automatic response: Prompt (recommended)
+- Automatic response: Prompt (recommended on Magisk 31.0 and older; 31.1 removed the prompt and this setting)
 - Request timeout: 10 seconds
 
 Enable authentication:
@@ -381,12 +381,9 @@ Google Play Integrity replaced SafetyNet. Three levels exist:
 
 ### Configuring Root Hiding
 
-**Step 1: Hide Magisk App**
+**Step 1: Keep the Magisk App Out of Sight**
 
-1. Magisk > Settings
-2. Tap "Hide the Magisk app"
-3. Enter custom name (e.g., "Settings")
-4. App repackages with new name and icon
+Magisk 31.1 (October 2026) removed "Hide the Magisk app" (repackaging) and the stub app. Magisk's advice now: set up your superuser permissions and modules, then uninstall the Magisk app. On Magisk 31.0 and older, Magisk > Settings > "Hide the Magisk app" repackaged it with a new name and icon.
 
 **Step 2: Enable DenyList**
 
@@ -658,7 +655,7 @@ Solutions:
 ::: details 👉 Click to expand details
 
 Solutions:
-1. Hide Magisk app with a different name
+1. Uninstall the Magisk app after setup (Magisk 31.1 removed hiding/renaming it), or on older Magisk hide it with a different name
 2. Clear app data completely
 3. Install Shamiko module
 4. Try [Play Integrity Fix modules](https://awesome-android-root.zhoe.org/apps-and-modules/root-management#root-hiding-play-integrity)

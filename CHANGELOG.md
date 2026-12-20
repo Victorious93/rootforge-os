@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Magisk 31.1 wording and "Why isn't my phone showing up?" (2026-12-19)
+- Magisk 31.1 (Oct 25, 2026) removed the pop-up superuser request (root is now granted ahead of time in the Magisk app's Superuser tab) and the "Hide the Magisk app" repackaging feature. The Ask answer "Is my phone rooted?", the Superuser log hints, the Termux chroot launcher's `su` error, and the Root Guide pages (Magisk, rooting overview, troubleshooting, FAQ, framework comparison, Pixel, Samsung, OnePlus, Nothing, debloating, ad blocking) now say so. DenyList is still there and unchanged.
+- Devices screen, phone app and desktop: **Why isn't my phone showing up?** button, and a nine-step checklist that opens by itself while no phone is listed. It marks the likely cause from what the scan saw. `:core` `DeviceNotFoundHelper` (+15 tests).
+
 ### Phone health (2026-12-19)
 - ADB screen, phone app and desktop: **Phone health** reads `dumpsys battery`, `df -k /data /sdcard` and the kernel's charge-cycle count (where readable without root) in one read-only command, shows them in plain words, and warns about a hot, low or failing battery or full internal storage before you flash.
 - `:core` `PhoneHealth` parses all three (+3 tests).

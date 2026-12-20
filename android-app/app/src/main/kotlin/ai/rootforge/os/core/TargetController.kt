@@ -988,7 +988,7 @@ class TargetController(
         clearProgress()
         val bin = manager.moduleBinary
         val cmd = "su -c '$bin ${manager.moduleInstallCommand.substringAfter(' ')} $remote'"
-        log.warn("The target may show a Superuser prompt for the shell; allow it once.")
+        log.warn("The target may show a Superuser prompt for the shell; allow it once. On Magisk 31.1 and later there is no prompt: allow Shell ahead of time in the Magisk app's Superuser tab.")
         log.command("adb shell $cmd")
         val r = conn.shell(cmd, timeoutMs = 180_000) { log.out(it) }
         conn.shell("rm -f $remote")
@@ -1038,7 +1038,7 @@ class TargetController(
                 phrase = "INSTALL MODULE",
             )
             if (!approved) throw IOException("Install was not confirmed; nothing was installed on this phone.")
-            log.warn("This phone may show a Superuser prompt; allow it once.")
+            log.warn("This phone may show a Superuser prompt; allow it once. On Magisk 31.1 and later there is no prompt: allow RootForge ahead of time in the Magisk app's Superuser tab.")
             log.command(plan.displayCommand)
             val r = ProcessRootSession().su(plan.script, 180_000)
             log.out(r.output)

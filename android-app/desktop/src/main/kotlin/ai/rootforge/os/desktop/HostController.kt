@@ -73,6 +73,9 @@ class HostController(
 ) {
     private val targetState = MutableStateFlow<List<AttachedTarget>>(emptyList())
     val targets: StateFlow<List<AttachedTarget>> = targetState.asStateFlow()
+    private val scanFactsState = MutableStateFlow(ai.rootforge.os.troubleshoot.DesktopScanFacts())
+    /** What the last scan saw, for the "Why isn't my phone showing up?" helper. */
+    val scanFacts: StateFlow<ai.rootforge.os.troubleshoot.DesktopScanFacts> = scanFactsState.asStateFlow()
     private val linkState = MutableStateFlow<LinkState>(LinkState.Disconnected)
     val link: StateFlow<LinkState> = linkState.asStateFlow()
     private val infoState = MutableStateFlow<TargetInfo?>(null)
@@ -109,6 +112,12 @@ class HostController(
         val lsusb = if (HostToolset.isWindows()) "" else runCatching {
             runner.run(File("/usr/bin/lsusb").takeIf { it.isFile } ?: File("/bin/lsusb"), emptyList(), 5_000).output
         }.getOrDefault("")
+        scanFactsState.value = ai.rootforge.os.troubleshoot.DesktopScanFacts(
+            adbStates = ai.rootforge.os.troubleshoot.DesktopScanFacts.adbStatesOf(adbOut),
+            adbFound = tools.adb != null,
+            fastbootFound = tools.fastboot != null,
+            usbSeen = ai.rootforge.os.troubleshoot.DesktopScanFacts.phoneLinesOf(lsusb),
+        )
         targetState.value = HostDevices.merge(
             HostDevices.parseAdb(adbOut),
             HostDevices.parseFastboot(fbOut),
@@ -847,7 +856,7 @@ class HostController(
             adb(listOf("push", zip.file.absolutePath, remote), 120_000)
             val bin = manager.moduleBinary
             val cmd = "su -c '$bin ${manager.moduleInstallCommand.substringAfter(' ')} $remote'"
-            log.warn("The target may show a Superuser prompt for the shell; allow it once.")
+            log.warn("The target may show a Superuser prompt for the shell; allow it once. On Magisk 31.1 and later there is no prompt: allow Shell ahead of time in the Magisk app's Superuser tab.")
             log.command("adb shell $cmd")
             val r = adb(listOf("shell", cmd), 180_000)
             log.out(r.output)
