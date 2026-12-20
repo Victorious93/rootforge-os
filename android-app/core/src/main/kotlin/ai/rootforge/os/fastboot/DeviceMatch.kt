@@ -169,5 +169,9 @@ object FlashManifest {
         ).distinct()
     }
 
+    private val prettyJson = Json { prettyPrint = true; encodeDefaults = false }
+
     fun parse(text: String): ImageClaim = json.decodeFromString(ImageClaim.serializer(), text)
+
+    fun encode(claim: ImageClaim): String = prettyJson.encodeToString(ImageClaim.serializer(), claim)
 }
