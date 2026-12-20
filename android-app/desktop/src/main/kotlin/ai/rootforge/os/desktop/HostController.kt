@@ -377,6 +377,17 @@ class HostController(
         report
     }
 
+    /** Play Integrity check-up of the connected phone. Read-only: getprop, getenforce, pm list packages. */
+    suspend fun adbIntegrityCheckup(): Result<ai.rootforge.os.integrity.IntegrityCheckup> = operation("Play Integrity check-up") {
+        log.command("adb shell getprop; getenforce; pm list packages")
+        val report = ai.rootforge.os.integrity.PlayIntegrityCheckup.parse(
+            adb(listOf("shell", ai.rootforge.os.integrity.PlayIntegrityCheckup.COMMAND), 30_000).output,
+        )
+        report.logLines().forEach { log.out(it) }
+        log.info(ai.rootforge.os.integrity.PlayIntegrityCheckup.ESTIMATE_NOTE)
+        report
+    }
+
     suspend fun adbScreenInfo(): Result<Unit> = operation("Screen info") {
         log.command("adb shell wm size")
         log.out(adb(listOf("shell", "wm", "size"), 15_000).output)

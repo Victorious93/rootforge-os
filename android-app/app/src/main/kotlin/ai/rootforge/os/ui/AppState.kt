@@ -218,6 +218,12 @@ interface AppActions {
     fun adbScreenInfo()
     /** Reads the connected phone's battery and storage. */
     fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit)
+
+    /** Read-only Play Integrity check-up. [thisPhone] reads this phone itself (phone app only); otherwise the connected phone. */
+    fun integrityCheckup(thisPhone: Boolean, then: (ai.rootforge.os.integrity.IntegrityCheckup) -> Unit) = Unit
+
+    /** True in the phone app, where "Check this phone" can read the phone RootForge runs on. */
+    val canCheckThisPhone: Boolean get() = false
     fun adbScreenshot()
 
     /** Desktop: opens a live scrcpy window for the connected target. Android: logs that it is desktop-only. */
