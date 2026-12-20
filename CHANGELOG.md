@@ -7,6 +7,11 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Play Integrity check-up (2026-12-20)
+- ADB screen (under Phone health) and Root screen (under the 2026 unlock check), phone app and desktop: a **Play Integrity check-up** card. **Check connected phone** reads the phone over ADB; in the phone app, **Check this phone** reads the phone RootForge runs on. Read-only (`getprop`, `getenforce`, `pm list packages`).
+- Shows an estimate for Basic, Device and Strong integrity, plus each sign read (bootloader lock, verified boot state, SELinux mode, build signature, debug build, Android version, security patch age, root app installed, Google Play Services) with a plain explanation. Every result is labelled an estimate from signs on the phone, not a live Google Play Integrity answer. No spoofing, hiding or bypass suggestions.
+- `:core` `PlayIntegrityCheckup` (+11 tests).
+
 ### TWRP published checksums (2026-12-20)
 - Custom Recovery, phone app and desktop: before a TWRP download, the app fetches the `.md5` and `.sha256` files TWRP keeps next to each image (with the file's page as Referer) and refuses the download if either does not match. Only a one-line checksum for that file name counts; an HTML answer, a list of several files or another file's checksum is ignored and the log says no checksum was found. The install step re-checks the same digests, and the screen shows the published SHA-256.
 - `:core` `RecoveryCatalogClient.withPublishedChecksums` and `RecoveryChecksum.publishedDigest` (+4 tests). Not run against `dl.twrp.me` (denied by this session's network policy), a phone or a desktop window.
