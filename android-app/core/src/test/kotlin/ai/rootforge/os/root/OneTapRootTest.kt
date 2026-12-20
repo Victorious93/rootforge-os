@@ -358,7 +358,7 @@ class OneTapRootTest {
         val flashJob = launch {
             engine.flashOneTap(p, updatedBackup, patched, "boot", RootManager.KERNELSU)
         }
-        testScheduler.advanceUntilIdle()
+        testScheduler.runCurrent()
         val req = approvals.pending.value.single()
         assertEquals("ROOT boot", req.phrase)
         assertTrue(approvals.answer(req.id, true, "ROOT boot"))
@@ -374,7 +374,7 @@ class OneTapRootTest {
         val undoJob = launch {
             engine.undoOneTap(p, updatedBackup)
         }
-        testScheduler.advanceUntilIdle()
+        testScheduler.runCurrent()
         val undoReq = approvals.pending.value.single()
         assertEquals("UNDO boot", undoReq.phrase)
         assertTrue(approvals.answer(undoReq.id, true, "UNDO boot"))
