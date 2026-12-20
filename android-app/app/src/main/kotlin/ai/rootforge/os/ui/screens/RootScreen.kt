@@ -53,12 +53,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun RootScreen(state: AppUiState, actions: AppActions) {
+fun RootScreen(state: AppUiState, actions: AppActions, onOpenRescue: (() -> Unit)? = null) {
     var modeTab by rememberSaveable { mutableStateOf(0) } // 0 = One-Tap Root, 1 = Manual Root
 
     ScreenColumn {
         RootUnlockChecks(state, actions)
         IntegrityCheckupCard(state, actions)
+
+        if (onOpenRescue != null) {
+            ActionButton("Phone keeps restarting? Open Bootloop rescue", Icons.Filled.Restore, ActionKind.Outline) { onOpenRescue() }
+        }
 
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf("One-Tap Root", "Manual steps").forEachIndexed { idx, label ->
