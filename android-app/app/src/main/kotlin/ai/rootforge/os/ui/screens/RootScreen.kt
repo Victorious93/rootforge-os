@@ -140,8 +140,11 @@ private fun OneTapRootView(state: AppUiState, actions: AppActions) {
 
             if (p.identity.bootloader == BootloaderLock.LOCKED) {
                 NoticeCard("This phone's bootloader is locked. Unlock the bootloader first — One-Tap Root will refuse to flash a locked phone.")
-            } else if (p.batteryPercent != null && p.batteryPercent < 20 && p.batteryCharging != true) {
-                NoticeCard("Battery is at ${p.batteryPercent}%. Charge to at least 20% or plug in power before flashing.")
+            } else {
+                val pct = p.batteryPercent
+                if (pct != null && pct < 20 && p.batteryCharging != true) {
+                    NoticeCard("Battery is at $pct%. Charge to at least 20% or plug in power before flashing.")
+                }
             }
         }
     }

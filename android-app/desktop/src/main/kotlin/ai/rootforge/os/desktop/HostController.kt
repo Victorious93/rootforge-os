@@ -989,7 +989,7 @@ class HostController(
             val wantSerial = active?.serial?.takeIf { it.isNotBlank() && !it.contains(':') }
             val deadline = System.currentTimeMillis() + timeoutMs
             while (System.currentTimeMillis() < deadline) {
-                val fbExe = toolset.fastboot ?: return false
+                val fbExe = tools.fastboot ?: return false
                 val r = runner.run(fbExe, listOf("devices"), 5_000)
                 val found = HostDevices.parseFastboot(r.output)
                 val match = if (wantSerial != null) found.firstOrNull { it.serial == wantSerial } else found.firstOrNull()
