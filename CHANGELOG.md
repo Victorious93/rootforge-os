@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### TWRP published checksums (2026-12-20)
+- Custom Recovery, phone app and desktop: before a TWRP download, the app fetches the `.md5` and `.sha256` files TWRP keeps next to each image (with the file's page as Referer) and refuses the download if either does not match. Only a one-line checksum for that file name counts; an HTML answer, a list of several files or another file's checksum is ignored and the log says no checksum was found. The install step re-checks the same digests, and the screen shows the published SHA-256.
+- `:core` `RecoveryCatalogClient.withPublishedChecksums` and `RecoveryChecksum.publishedDigest` (+4 tests). Not run against `dl.twrp.me` (denied by this session's network policy), a phone or a desktop window.
+
 ### Phone health (2026-12-19)
 - ADB screen, phone app and desktop: **Phone health** reads `dumpsys battery`, `df -k /data /sdcard` and the kernel's charge-cycle count (where readable without root) in one read-only command, shows them in plain words, and warns about a hot, low or failing battery or full internal storage before you flash.
 - `:core` `PhoneHealth` parses all three (+3 tests).

@@ -170,7 +170,7 @@ class DesktopActions(
         }
     }
 
-    override fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile) -> Unit) {
+    override fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile, RecoveryOffer) -> Unit) {
         val url = offer.safeDownloadUrl() ?: run {
             log.error("Refusing a non-https or off-host download: ${offer.downloadUrl}")
             return
@@ -179,21 +179,32 @@ class DesktopActions(
             log.info("Downloading ${offer.filename} from ${java.net.URI(url).host}")
             runCatching {
                 withContext(Dispatchers.IO) {
+                    val checked = RecoveryCatalogClient().withPublishedChecksums(offer)
+                    logPublishedChecksums(checked)
                     val dest = controller.library.fileFor(Library.sanitize(offer.filename))
                     RecoveryFetcher.downloadChecked(
                         url,
                         dest,
-                        referer = offer.referer,
-                        md5 = offer.md5,
-                        sha256 = offer.sha256,
-                        label = offer.filename,
+                        referer = checked.referer,
+                        md5 = checked.md5,
+                        sha256 = checked.sha256,
+                        label = checked.filename,
                     )
                     controller.library.refresh()
                     val stored = controller.library.get(dest.name) ?: error("Download was not stored.")
                     log.info("Saved ${stored.name} (SHA-256 ${FileDigest.sha256Hex(stored.file)})")
-                    stored
+                    stored to checked
                 }
-            }.onSuccess { then(it) }.onFailure { log.error("Download failed: ${it.message}") }
+            }.onSuccess { (stored, checked) -> then(stored, checked) }.onFailure { log.error("Download failed: ${it.message}") }
+        }
+    }
+
+    private fun logPublishedChecksums(offer: RecoveryOffer) {
+        val found = listOfNotNull(offer.md5?.let { "MD5" }, offer.sha256?.let { "SHA-256" })
+        if (found.isEmpty()) {
+            log.info("No published checksum found for ${offer.filename}; it is still checked for being an image or zip.")
+        } else {
+            log.info("Checking ${offer.filename} against its published ${found.joinToString(" and ")}.")
         }
     }
 
