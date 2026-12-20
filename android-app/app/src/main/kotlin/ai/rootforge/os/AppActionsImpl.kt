@@ -188,6 +188,40 @@ class AppActionsImpl(
         scope.launch { controller.oneTapRootUndo(probe, backup) }
     }
 
+
+    override fun pixelVerifyFactoryZip(zip: LibraryFile, sha256: String, then: (ai.rootforge.os.core.DigestCheck) -> Unit) {
+        scope.launch {
+            val check = withContext(Dispatchers.IO) { ai.rootforge.os.root.PixelFirmwareHelper.verifyFactoryZip(zip.file, sha256) }
+            if (check.ok) log.info("Pixel factory image ${zip.name}: ${check.message}") else log.error("Pixel factory image ${zip.name}: ${check.message}")
+            then(check)
+        }
+    }
+
+    override fun pixelExtractStock(
+        zip: LibraryFile,
+        sha256: String,
+        partition: String,
+        expectedCodename: String?,
+        expectedBuildId: String?,
+        then: (ai.rootforge.os.root.PixelExtractResult) -> Unit,
+    ) {
+        scope.launch {
+            val libDir = zip.file.parentFile ?: app.library.fileFor("x").parentFile!!
+            val result = withContext(Dispatchers.IO) {
+                ai.rootforge.os.root.PixelFirmwareHelper.extractStockImage(zip.file, sha256, libDir, partition, expectedCodename, expectedBuildId)
+            }
+            when (result) {
+                is ai.rootforge.os.root.PixelExtractResult.Ok -> {
+                    app.library.refresh()
+                    log.info("Pixel helper: took ${result.partition}.img (build ${result.buildId}) from ${zip.name}; saved as ${result.image.name}, SHA-256 ${result.sha256.take(16)}...")
+                    result.warnings.forEach { log.warn(it) }
+                }
+                is ai.rootforge.os.root.PixelExtractResult.Failed -> log.error("Pixel helper: ${result.reason}")
+            }
+            then(result)
+        }
+    }
+
     override fun buildModule(spec: ModuleSpec, then: (BuiltModule) -> Unit) {
         scope.launch { controller.buildModule(spec).onSuccess { then(it) } }
     }

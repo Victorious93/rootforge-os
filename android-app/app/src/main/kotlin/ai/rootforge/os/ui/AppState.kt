@@ -166,6 +166,19 @@ interface AppActions {
     fun oneTapRootVerify(manager: RootManager, then: (ai.rootforge.os.root.RootVerifyResult) -> Unit)
     fun oneTapRootUndo(probe: ai.rootforge.os.root.RootDeviceProbe?, backup: ai.rootforge.os.root.RootBackupRecord)
 
+    /** Pixel helper: checks an imported factory image zip against the SHA-256 copied from Google's page. Runs off the phone. */
+    fun pixelVerifyFactoryZip(zip: LibraryFile, sha256: String, then: (ai.rootforge.os.core.DigestCheck) -> Unit) = Unit
+
+    /** Pixel helper: checks the factory image zip, then takes boot.img or init_boot.img out for One-Tap Root. Writes only to the library. */
+    fun pixelExtractStock(
+        zip: LibraryFile,
+        sha256: String,
+        partition: String,
+        expectedCodename: String?,
+        expectedBuildId: String?,
+        then: (ai.rootforge.os.root.PixelExtractResult) -> Unit,
+    ) = Unit
+
     fun buildModule(spec: ModuleSpec, then: (BuiltModule) -> Unit)
     fun installModule(file: LibraryFile, manager: RootManager)
     /** Package scan only (no su). Android APK; no-op on desktop. */
