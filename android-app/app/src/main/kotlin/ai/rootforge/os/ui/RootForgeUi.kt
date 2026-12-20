@@ -3,6 +3,7 @@ package ai.rootforge.os.ui
 import ai.rootforge.os.catalog.CatalogRecoveryPrefill
 import ai.rootforge.os.core.LinkState
 import ai.rootforge.os.ui.screens.AdbScreen
+import ai.rootforge.os.ui.screens.BootloopRescueScreen
 import ai.rootforge.os.ui.screens.DashboardScreen
 import ai.rootforge.os.ui.screens.DevicesScreen
 import ai.rootforge.os.ui.screens.EdlScreen
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.automirrored.filled.ListAlt
@@ -90,6 +92,7 @@ enum class Destination(val title: String, val icon: ImageVector) {
     Fastboot("Fastboot", Icons.Filled.FlashOn),
     Edl("MSM / EDL", Icons.Filled.Memory),
     Root("Root / Patching", Icons.Filled.Security),
+    BootloopRescue("Bootloop rescue", Icons.Filled.HealthAndSafety),
     Modules("Modules", Icons.Filled.Extension),
     Recovery("Recovery", Icons.Filled.SettingsBackupRestore),
     CustomRecovery("Custom Recovery", Icons.Filled.SystemUpdateAlt),
@@ -192,7 +195,8 @@ fun RootForgeUi(state: AppUiState, actions: AppActions, startAt: Destination = D
                     Destination.Debloat -> DebloatScreen(state, actions)
                     Destination.Fastboot -> FastbootScreen(state, actions)
                     Destination.Edl -> EdlScreen(state, actions)
-                    Destination.Root -> RootScreen(state, actions)
+                    Destination.Root -> RootScreen(state, actions, onOpenRescue = { current = Destination.BootloopRescue })
+                    Destination.BootloopRescue -> BootloopRescueScreen(state, actions)
                     Destination.Modules -> ModulesScreen(state, actions, onOpenLinks = { current = Destination.Links })
                     Destination.Recovery -> RecoveryScreen(state, actions)
                     Destination.CustomRecovery -> CustomRecoveryScreen(
