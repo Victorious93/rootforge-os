@@ -11,6 +11,8 @@ matrix: `docs/PLATFORM_SUPPORT.md`. Security: `docs/SECURITY_MODEL.md`. Plan:
 
 ## PROJECT STATE
 
+> **Update 2026-12-19 (2026 unlock check):** branch `record-goldens/unlockability-check`, on `main` `52e238e` (#131). `:core` `UnlockRules` (versioned rules, 24 makers, each with confidence, source and last-checked date) and `Unlockability` verdicts (+17 tests), built on `BrandCatalog` / `UnlockPortals`. UI: Devices card before the Root plan, Root screen before the root steps, Support table manual lookup. `devices` golden re-recorded locally. **Not run on a phone or in a desktop window.**
+
 > **Update (MMRL-inspired module catalog, #123):** new offline Python CLI `module catalog` / `module plan` read an operator-supplied MRepo v1 snapshot, report rejected records, resolve declared dependencies and gate known metadata constraints. The existing Android This phone inventory, root manager detection, installation and paired bridge are unchanged. Plan is metadata-only, not install authorization; no upstream code, network calls or device writes. Focused Python tests **15/0**; a retrieved upstream index parsed 111/117 records, six rejected and one closure blocked on a rejected dependency. Full checkout/lint and CI still pending; no APK or hardware test. See `docs/MODULE_CATALOG.md`. Next #123: pinned license audit, repository refresh/cache, archive checks and installed-state reconciliation before bridge/UI work.
 
 > **Update 2026-12-19 (phone health):** branch `record-goldens/phone-health`, on `main` `1c23578`. `:core` `PhoneHealth` (+3 tests); `TargetController` / `HostController.adbHealth`; ADB screen card. `:app` / `:desktop` compile only in CI. **Not run on a phone or a desktop window.**

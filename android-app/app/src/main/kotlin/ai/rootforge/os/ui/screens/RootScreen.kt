@@ -7,6 +7,8 @@ import ai.rootforge.os.root.BootImageInfo
 import ai.rootforge.os.root.BootImageParser
 import ai.rootforge.os.root.RootBackupRecord
 import ai.rootforge.os.root.RootDeviceProbe
+import ai.rootforge.os.device.publicLabel
+import ai.rootforge.os.device.rosterKey
 import ai.rootforge.os.root.RootManager
 import ai.rootforge.os.root.RootRecommendation
 import ai.rootforge.os.root.RootVerifyResult
@@ -55,6 +57,8 @@ fun RootScreen(state: AppUiState, actions: AppActions) {
     var modeTab by rememberSaveable { mutableStateOf(0) } // 0 = One-Tap Root, 1 = Manual Root
 
     ScreenColumn {
+        RootUnlockChecks(state, actions)
+
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf("One-Tap Root", "Manual steps").forEachIndexed { idx, label ->
                 SegmentedButton(
@@ -444,3 +448,20 @@ private fun BootInfo(info: BootImageInfo) {
     KeyValueRow("AVB footer", if (info.hasAvbFooter) "present (signed)" else "not found")
     KeyValueRow("Command line", info.cmdline.ifBlank { "empty" }.take(120))
 }
+
+/** The 2026 unlock check for every identified phone, shown before the root steps. */
+@Composable
+private fun RootUnlockChecks(state: AppUiState, actions: AppActions) {
+    val phones = state.targets.mapNotNull { t -> state.identities[t.rosterKey()]?.let { t to it } }
+    if (phones.isEmpty()) {
+        NoticeCard("Before rooting, check whether the phone can be unlocked. Identify a phone on Devices, or look it up by hand on the Support table.")
+        return
+    }
+    phones.forEach { (t, identity) ->
+        ForgeCard(TITLE_ROOT, t.publicLabel()) {
+            UnlockCheckForIdentity(identity, actions)
+        }
+    }
+}
+
+private const val TITLE_ROOT = "Before you root: can this phone be unlocked in 2026?"
