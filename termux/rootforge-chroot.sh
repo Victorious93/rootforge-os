@@ -83,7 +83,7 @@ as_root() {
 require_root() {
   command -v su >/dev/null 2>&1 || die "No 'su' on PATH — this launcher is for rooted devices. Use the PRoot variant instead: proot-distro login rootforge"
   if ! su -c 'id -u' 2>/dev/null | grep -q '^0$'; then
-    die "'su' did not grant root (check your root manager's prompt, and that Termux is allowed).
+    die "'su' did not grant root (check that Termux is allowed in your root manager: on Magisk 31.1 and later grant it ahead of time in the Superuser tab, since there is no prompt; older managers ask with a prompt).
        If this device is not rooted, use the PRoot variant instead:
          proot-distro login rootforge"
   fi

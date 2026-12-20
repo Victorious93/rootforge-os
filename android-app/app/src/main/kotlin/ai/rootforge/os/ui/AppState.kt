@@ -75,6 +75,12 @@ data class AppUiState(
     val hostCaption: String = "this phone",
     val transportCaption: String = "Android USB Host API, pure Kotlin ADB, fastboot, Sahara",
     val emptyTargetsHint: String? = null,
+    /** Desktop only: what the last host scan saw, for the "Why isn't my phone showing up?" helper. Null in the phone app. */
+    val desktopScan: ai.rootforge.os.troubleshoot.DesktopScanFacts? = null,
+    /** True on the desktop client running on Windows (driver step of the phone-not-found helper). */
+    val hostWindows: Boolean = false,
+    /** True on the desktop client running on macOS. */
+    val hostMac: Boolean = false,
     /** Null on desktop: Shizuku is Android-only. */
     val shizuku: ShizukuState? = null,
     val shizukuBusy: Boolean = false,
