@@ -140,6 +140,8 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
             }
         }
 
+        IntegrityCheckupCard(state, actions)
+
         if (state.portForward) {
             ForgeCard("Port forwarding", "Reach a port on the phone from this computer, or the other way round", Icons.Filled.SwapHoriz) {
                 val pf = ai.rootforge.os.forward.PortForward
