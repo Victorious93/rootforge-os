@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### One-Tap Root refuses a backup for the wrong startup partition (2026-12-20)
+- One-Tap Root now refuses to flash when the saved original image is for a different partition than the one about to be written (for example an `init_boot` backup while APatch would write `boot`). It also refuses a stock or patched file whose boot-image header does not match that partition: `boot` must contain a kernel, `init_boot` must not. One-Tap Undo uses the same image check. Without this, switching from Magisk or KernelSU to APatch on a Pixel 7 or newer could write `boot` with only an `init_boot` backup, and Undo would restore the wrong partition.
+- `:core` `partitionImageMismatch` (+2 tests). `:core:test` 685/0 (2 skipped). `:desktop:test` 16/0. Not run on a phone or a desktop window.
+
 ### Official Pixel firmware helper (2026-12-20)
 - Root screen, One-Tap Root tab (phone app and desktop): **Need the stock file? Official Pixel helper**. It opens by itself when the checked phone is a Google Pixel. It shows the Pixel model, the build number from the phone, and whether the stock file is `init_boot.img` (Pixel 7 and newer) or `boot.img` (Pixel 6 and older), or `boot.img` when the chosen root app is APatch. It links only to Google's official factory image and full OTA pages (`developers.google.com/android/images#<codename>` and `/ota#<codename>`).
 - The user imports the factory image zip downloaded from Google and pastes the SHA-256 Google prints next to it. RootForge refuses a mismatch, a factory image for a different Pixel, unsafe paths inside either zip (zip-slip), damaged zips, and oversized entries. It opens the nested `image-<codename>-<build>.zip`, takes out `init_boot.img` or `boot.img`, checks the Android boot image header, saves it in `pixel-firmware/<codename>-<build>/` with its SHA-256, copies it into the library, and selects it as the original startup image in step 3. A build number different from the phone's is shown as a warning. Full OTA zips are not unpacked.

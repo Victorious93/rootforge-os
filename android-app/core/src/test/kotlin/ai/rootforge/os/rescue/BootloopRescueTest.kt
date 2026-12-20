@@ -32,11 +32,11 @@ class BootloopRescueTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private fun fakeBootImage(tag: String = "stock"): ByteArray {
+    private fun fakeBootImage(tag: String = "stock", kernelSize: Int = 1024): ByteArray {
         val bytes = ByteArray(4096)
         "ANDROID!".toByteArray(Charsets.US_ASCII).copyInto(bytes, 0)
         val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        bb.putInt(8, 1024)
+        bb.putInt(8, kernelSize)
         bb.putInt(12, 512)
         bb.putInt(40, 4)
         tag.toByteArray(Charsets.US_ASCII).copyInto(bytes, 44)
@@ -51,7 +51,8 @@ class BootloopRescueTest {
     )
 
     private fun savedBackup(lib: Library, partition: String = "boot", codename: String = "shiba"): String {
-        val src = lib.importStream("picked-$partition.img", fakeBootImage().inputStream())
+        val kernel = if (partition == "init_boot") 0 else 1024
+        val src = lib.importStream("picked-$partition.img", fakeBootImage(kernelSize = kernel).inputStream())
         return OneTapRootBackupStore.createVerifiedBackup(
             library = lib, sourceImage = src, identity = identity(codename = codename).toTargetIdentity(),
             partition = partition, manager = RootManager.MAGISK, serialMasked = "SER***1",
