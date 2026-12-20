@@ -328,6 +328,7 @@ object OneTapRootBackupStore {
         if (identity.names().isEmpty()) {
             throw IOException("Phone model/codename is unknown. Identify the phone before backing up.")
         }
+        partitionImageMismatch(sourceImage.file, partition)?.let { throw IOException(it) }
         val sourceSha = FileDigest.sha256Hex(sourceImage.file)
         val tag = (identity.codename ?: identity.product ?: "phone").lowercase().replace(Regex("[^a-z0-9_-]"), "_")
         val slotPart = identity.slot?.let { "_$it" } ?: ""
@@ -431,6 +432,8 @@ object OneTapRootPreflight {
 
         if (backup == null) {
             blockers += "No verified stock backup is saved yet. Back up the original $partition image before flashing."
+        } else if (backup.partition != partition) {
+            blockers += "The saved backup is for ${backup.partition}, but this step would write $partition. Back up the original $partition image first."
         } else if (backupVerification == null || !backupVerification.ok) {
             blockers += backupVerification?.message ?: "Stock backup could not be verified."
         }
@@ -442,6 +445,7 @@ object OneTapRootPreflight {
             if (header is BootImageParser.Result.Invalid) {
                 blockers += "Patched image is not a valid boot image: ${header.reason}"
             }
+            partitionImageMismatch(patchedImage.file, partition)?.let { blockers += it }
             if (patchedSafety == null) {
                 blockers += "Flash safety check has not run for ${patchedImage.name}."
             } else if (!patchedSafety.allowed) {
@@ -510,6 +514,11 @@ class OneTapRootEngine(
             library.refresh()
             throw IOException("Pulled image did not look like a valid boot image: ${parsed.reason}")
         }
+        partitionImageMismatch(pulled.file, partition)?.let {
+            pulled.file.delete()
+            library.refresh()
+            throw IOException(it)
+        }
         log.info("Saved stock image ${pulled.name} (${humanSize(pulled.size)}).")
         return pulled
     }
@@ -546,6 +555,7 @@ class OneTapRootEngine(
         if (parsed is BootImageParser.Result.Invalid) {
             throw IOException("Pulled file '${pulled.name}' is not a valid Android boot image: ${parsed.reason}")
         }
+        partitionImageMismatch(pulled.file, backup.partition)?.let { throw IOException(it) }
         val sha = FileDigest.sha256Hex(pulled.file)
         OneTapRootManifest.writeSidecar(library, pulled.name, probe.identity.toTargetIdentity(), sha)
         val updated = OneTapRootBackupStore.attachPatched(library, backup.id, pulled.name, sha)
@@ -638,11 +648,19 @@ class OneTapRootEngine(
             throw IOException("Refused: " + plan.blockers.first())
         }
 
+        if (backup.partition != partition) {
+            throw IOException("Refused: the saved backup is for ${backup.partition}, but this flash would write $partition.")
+        }
+        partitionImageMismatch(patchedImage.file, partition)?.let { throw IOException("Refused: $it") }
+
         // Re-verify backup right before writing so we never flash without a live verified backup.
         val finalBackupCheck = OneTapRootBackupStore.verifyBackup(library, backup)
         if (!finalBackupCheck.ok) {
             throw IOException("Refused: ${finalBackupCheck.message}")
         }
+        val backupFile = library.get(backup.stockBackupFileName)
+            ?: throw IOException("Refused: saved stock backup '${backup.stockBackupFileName}' is missing.")
+        partitionImageMismatch(backupFile.file, backup.partition)?.let { throw IOException("Refused: $it") }
 
         bridge.fastbootFlash(partition, patchedImage)
         log.info("Flashed ${patchedImage.name} to $partition. Rebooting phone to Android...")
@@ -667,6 +685,10 @@ class OneTapRootEngine(
         }
         val backupFile = library.get(backup.stockBackupFileName)
             ?: throw IOException("Saved stock backup '${backup.stockBackupFileName}' is missing.")
+        partitionImageMismatch(backupFile.file, backup.partition)?.let {
+            log.error("Undo refused: $it")
+            throw IOException("Cannot undo safely: $it")
+        }
 
         val approved = approvals.request(
             title = "Undo root and restore original ${backup.partition}",
@@ -715,6 +737,32 @@ class OneTapRootEngine(
         bridge.fastbootFlash(backup.partition, backupFile)
         log.info("Restored original ${backup.partition} from ${backupFile.name}. Rebooting phone to Android...")
         bridge.fastbootRebootSystem()
+    }
+}
+
+/**
+ * init_boot holds the ramdisk and has kernel size 0. boot holds the kernel.
+ * Writing one onto the other partition can leave the phone unable to start,
+ * and One-Tap Undo would restore the wrong file.
+ */
+fun partitionImageMismatch(file: File, partition: String): String? {
+    if (partition != "boot" && partition != "init_boot") {
+        return "One-Tap Root only writes boot or init_boot, not '$partition'."
+    }
+    val parsed = inspectBootImageFile(file)
+    if (parsed is BootImageParser.Result.Invalid) return parsed.reason
+    val kernel = (parsed as BootImageParser.Result.Ok).info.kernelSize
+    return when (partition) {
+        "boot" -> if (kernel <= 0L) {
+            "This file has no kernel, so it is not a boot image. Use the phone's boot.img for the boot partition."
+        } else {
+            null
+        }
+        else -> if (kernel != 0L) {
+            "This file contains a kernel, so it is not an init_boot image. Use the phone's init_boot.img for the init_boot partition."
+        } else {
+            null
+        }
     }
 }
 
