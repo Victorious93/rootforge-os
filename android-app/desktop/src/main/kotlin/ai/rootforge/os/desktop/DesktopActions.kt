@@ -139,6 +139,38 @@ class DesktopActions(
         }
     }
 
+    override fun oneTapRootProbe(then: (ai.rootforge.os.root.RootDeviceProbe, ai.rootforge.os.root.RootRecommendation, ai.rootforge.os.root.RootBackupRecord?) -> Unit) {
+        scope.launch { controller.oneTapRootProbe().onSuccess { (p, r, b) -> then(p, r, b) } }
+    }
+
+    override fun oneTapRootReadStock(probe: ai.rootforge.os.root.RootDeviceProbe, partition: String, then: (LibraryFile) -> Unit) {
+        scope.launch { controller.oneTapRootReadStock(probe, partition).onSuccess { then(it) } }
+    }
+
+    override fun oneTapRootBackupAndStage(probe: ai.rootforge.os.root.RootDeviceProbe, stockImage: LibraryFile, manager: RootManager, partition: String, then: (ai.rootforge.os.root.RootBackupRecord) -> Unit) {
+        scope.launch { controller.oneTapRootBackupAndStage(probe, stockImage, manager, partition).onSuccess { then(it) } }
+    }
+
+    override fun oneTapRootPullPatched(probe: ai.rootforge.os.root.RootDeviceProbe, manager: RootManager, backup: ai.rootforge.os.root.RootBackupRecord, then: (LibraryFile, ai.rootforge.os.root.RootBackupRecord) -> Unit) {
+        scope.launch { controller.oneTapRootPullPatched(probe, manager, backup).onSuccess { (f, b) -> then(f, b) } }
+    }
+
+    override fun oneTapRootBootOnce(probe: ai.rootforge.os.root.RootDeviceProbe, patchedImage: LibraryFile, partition: String) {
+        scope.launch { controller.oneTapRootBootOnce(probe, patchedImage, partition) }
+    }
+
+    override fun oneTapRootFlash(probe: ai.rootforge.os.root.RootDeviceProbe, backup: ai.rootforge.os.root.RootBackupRecord, patchedImage: LibraryFile, partition: String, manager: RootManager) {
+        scope.launch { controller.oneTapRootFlash(probe, backup, patchedImage, partition, manager) }
+    }
+
+    override fun oneTapRootVerify(manager: RootManager, then: (ai.rootforge.os.root.RootVerifyResult) -> Unit) {
+        scope.launch { controller.oneTapRootVerify(manager).onSuccess { then(it) } }
+    }
+
+    override fun oneTapRootUndo(probe: ai.rootforge.os.root.RootDeviceProbe?, backup: ai.rootforge.os.root.RootBackupRecord) {
+        scope.launch { controller.oneTapRootUndo(probe, backup) }
+    }
+
     override fun buildModule(spec: ModuleSpec, then: (BuiltModule) -> Unit) {
         scope.launch { controller.buildModule(spec).onSuccess { then(it) } }
     }
