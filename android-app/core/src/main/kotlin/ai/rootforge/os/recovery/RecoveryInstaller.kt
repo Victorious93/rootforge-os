@@ -145,7 +145,7 @@ class RecoveryInstaller(
         val again = againProbe.layout
         RecoveryCommands.requireWritePath(again)
 
-        log.warn("The phone may show a Superuser prompt; allow it once.")
+        log.warn("The phone may show a Superuser prompt; allow it once. On Magisk 31.1 and later there is no prompt: allow Shell ahead of time in the Magisk app's Superuser tab.")
         log.command("push ${image.name} ${RecoveryCommands.IMAGE_REMOTE}")
         session.push(image.file, RecoveryCommands.IMAGE_REMOTE)
 

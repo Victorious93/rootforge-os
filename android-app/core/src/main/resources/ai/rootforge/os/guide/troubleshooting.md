@@ -173,7 +173,7 @@ fastboot -w
 
 ### Root Not Working
 
-**Symptoms:** Apps report "no root," superuser prompts don't appear, or manager shows N/A.
+**Symptoms:** Apps report "no root," superuser prompts don't appear (normal on Magisk 31.1 and later, which removed them), or manager shows N/A.
 
 **Basic Verification:**
 
@@ -393,7 +393,7 @@ Recovery options vary by SoC/manufacturer:
    - Install Shamiko module
    - Shamiko doesn't work with enforced DenyList - disable "Enforce DenyList" when using Shamiko
    - Add target apps to DenyList (Shamiko reads it but uses its own hiding method)
-   - Rename Magisk app (Settings → Hide the Magisk app)
+   - Keep the Magisk app out of sight: uninstall it after setup (Magisk 31.1 removed Settings → Hide the Magisk app; older Magisk can still rename it there)
 
    **Strategy B: Zygisk Assistant / NoHello**
    - For best results, enable Magisk's Enforce DenyList option if NOT also using Shamiko or Zygisk Assistant or NoHello
@@ -406,7 +406,7 @@ Recovery options vary by SoC/manufacturer:
 **Advanced detection evasion:**
 
 ```bash
-# Hide Magisk app (via Magisk settings or manually)
+# Keep the Magisk app out of sight: uninstall it after setup (Magisk 31.1 removed hiding it in settings)
 # Hide props
 resetprop --delete ro.debuggable
 resetprop --delete ro.secure
