@@ -30,16 +30,19 @@ class OneTapRootTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private fun fakeBootImage(tag: String = "stock", headerVersion: Int = 4): ByteArray {
+    private fun fakeBootImage(tag: String = "stock", headerVersion: Int = 4, kernelSize: Int = 1024): ByteArray {
         val bytes = ByteArray(4096)
         "ANDROID!".toByteArray(Charsets.US_ASCII).copyInto(bytes, 0)
         val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        bb.putInt(8, 1024) // kernelSize
+        bb.putInt(8, kernelSize) // kernelSize; init_boot images use 0
         bb.putInt(12, 512) // ramdiskSize
         bb.putInt(40, headerVersion)
         tag.toByteArray(Charsets.US_ASCII).copyInto(bytes, 44)
         return bytes
     }
+
+    private fun fakeInitBootImage(tag: String = "stock-init"): ByteArray =
+        fakeBootImage(tag, kernelSize = 0)
 
     private fun fakeVendorBoot(): ByteArray {
         val bytes = ByteArray(4096)
@@ -158,7 +161,7 @@ class OneTapRootTest {
     @Test
     fun backupStoreCreatesVerifiedBackupWithSidecarAndDetectsTampering() {
         val lib = Library(tmp.newFolder("lib"))
-        val stockFile = lib.importStream("init_boot.img", fakeBootImage("stock-init").inputStream())
+        val stockFile = lib.importStream("init_boot.img", fakeInitBootImage("stock-init").inputStream())
         val probe = pixel8Probe()
 
         val record = OneTapRootBackupStore.createVerifiedBackup(
@@ -394,8 +397,8 @@ class OneTapRootTest {
         val bridge = FakeOneTapRootBridge(
             library = lib,
             probe = probe,
-            stockBytes = fakeBootImage("stock-init"),
-            patchedBytes = fakeBootImage("patched-init"),
+            stockBytes = fakeInitBootImage("stock-init"),
+            patchedBytes = fakeInitBootImage("patched-init"),
         )
         val engine = OneTapRootEngine(lib, approvals, log, bridge)
 
@@ -432,5 +435,65 @@ class OneTapRootTest {
             assertTrue(e.message!!.contains("SHA-256"))
         }
         assertTrue(bridge.flashed.isEmpty())
+    }
+
+    @Test
+    fun flashRefusesWhenSavedBackupIsForADifferentPartition() = runTest {
+        val lib = Library(tmp.newFolder("lib-part-mismatch"))
+        val log = OutputLog()
+        val approvals = ApprovalCenter()
+        val probe = pixel8Probe(hasInitBoot = true)
+        val bridge = FakeOneTapRootBridge(
+            library = lib,
+            probe = probe,
+            stockBytes = fakeInitBootImage("stock-init"),
+            patchedBytes = fakeBootImage("patched-boot"),
+        )
+        val engine = OneTapRootEngine(lib, approvals, log, bridge)
+
+        val stock = lib.importStream("init_boot.img", bridge.stockBytes.inputStream())
+        val backup = engine.backupAndStage(probe, stock, RootManager.KERNELSU, "init_boot")
+        val patched = lib.importStream("boot_patched.img", bridge.patchedBytes.inputStream())
+        OneTapRootManifest.writeSidecar(lib, patched.name, probe.identity.toTargetIdentity(), ai.rootforge.os.core.FileDigest.sha256Hex(patched.file))
+
+        val flashJob = launch {
+            try {
+                engine.flashOneTap(probe, backup, patched, "boot", RootManager.APATCH)
+                fail("flashing boot with an init_boot backup must be refused")
+            } catch (e: IOException) {
+                assertTrue(e.message!!.contains("init_boot"))
+                assertTrue(e.message!!.contains("boot"))
+            }
+        }
+        testScheduler.runCurrent()
+        approvals.pending.value.singleOrNull()?.let { req ->
+            approvals.answer(req.id, true, req.phrase ?: "ROOT boot")
+        }
+        flashJob.join()
+        assertTrue("mismatched partition flash must write nothing", bridge.flashed.isEmpty())
+    }
+
+    @Test
+    fun backupRefusesBootImageSavedAsInitBoot() {
+        val lib = Library(tmp.newFolder("lib-wrong-image"))
+        val probe = pixel8Probe()
+        val boot = lib.importStream("boot.img", fakeBootImage("stock-boot").inputStream())
+        try {
+            OneTapRootBackupStore.createVerifiedBackup(
+                lib, boot, probe.identity.toTargetIdentity(), "init_boot", RootManager.KERNELSU, probe.identity.maskedSerial,
+            )
+            fail("a boot image must not be saved as the init_boot backup")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.contains("init_boot"))
+        }
+        val initBoot = lib.importStream("init_boot.img", fakeInitBootImage().inputStream())
+        try {
+            OneTapRootBackupStore.createVerifiedBackup(
+                lib, initBoot, probe.identity.toTargetIdentity(), "boot", RootManager.APATCH, probe.identity.maskedSerial,
+            )
+            fail("an init_boot image must not be saved as the boot backup")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.contains("boot"))
+        }
     }
 }

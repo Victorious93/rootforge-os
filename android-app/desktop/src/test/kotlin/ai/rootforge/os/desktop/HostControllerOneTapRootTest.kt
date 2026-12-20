@@ -21,11 +21,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HostControllerOneTapRootTest {
-    private fun fakeBootImage(tag: String): ByteArray {
+    private fun fakeBootImage(tag: String, kernelSize: Int = 0): ByteArray {
         val bytes = ByteArray(4096)
         "ANDROID!".toByteArray(Charsets.US_ASCII).copyInto(bytes, 0)
         val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        bb.putInt(8, 1024)
+        bb.putInt(8, kernelSize) // this desktop test roots a Pixel 8 on init_boot
         bb.putInt(12, 512)
         bb.putInt(40, 4)
         tag.toByteArray(Charsets.US_ASCII).copyInto(bytes, 44)
