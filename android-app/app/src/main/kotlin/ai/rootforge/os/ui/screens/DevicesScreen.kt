@@ -154,6 +154,8 @@ private fun DevicePhoneCard(
         }
         identity?.note?.let { NoticeCard(it) }
 
+        identity?.let { UnlockCheckForIdentity(it, actions) }
+
         Text("Root plan", style = MaterialTheme.typography.titleSmall)
         card.plan.steps.forEach { step ->
             Text(

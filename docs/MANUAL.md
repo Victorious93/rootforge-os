@@ -246,6 +246,8 @@ Drawer → **Support table** (Android app and desktop client). It shows what Roo
 - Search matches maker, model or codename. Up to 60 models are shown at once.
 - A row says what is possible, not that RootForge was tested on that model.
 
+- **Can this phone be unlocked and rooted in 2026?** At the top of the Support table you can pick a maker (and optionally a model, Android version, where it was sold and who sold it). The same check appears on each identified phone on Devices, before its Root plan, and on the Root screen before the root steps. The answer is **Yes, officially**, **Yes, but…**, **Not officially** or **Unknown**, with how sure it is, what it needs, what you can lose, the official unlock page, the source and the last-checked date. For **Not officially** only the verdict and the reason are shown.
+
 **Wireless debugging (Devices)**
 
 Devices has a **Wireless debugging** card for target phones on Android 11 and newer. On the target phone, open Developer options → Wireless debugging → **Pair device with pairing code**. Type the IP address and port it shows and the six-digit code, then tap **Pair**. The code is never written to the log and is cleared after each try. Then type the address shown on the Wireless debugging screen itself (a different port) and tap **Connect**. Both phones must be on the same Wi-Fi network. Instead of typing either address, tap **Find phones**: RootForge looks for Wireless debugging on the network for a few seconds and lists what it finds, and **Use** fills in the address. The pairing address shows up only while the phone's pairing screen is open. The desktop client finds phones with `adb mdns services`, which needs a recent adb.
