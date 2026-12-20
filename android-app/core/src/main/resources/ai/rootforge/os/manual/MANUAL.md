@@ -235,6 +235,8 @@ Safety stays the same in the usual ways: dry-run stays the default where it alre
 1. Open **Devices**.
 2. Plug the phones in. Grant USB access if a row asks. On a PC, unlock the phone and allow this computer if adb says unauthorized. A Linux row that used to vanish (`no permissions`, missing udev rules) now stays on Devices until you can talk to it.
 3. Tap **Identify attached** if a card is still empty.
+
+**Why isn't my phone showing up?** Devices has this button, and the checklist opens by itself while no phone is listed. It walks through nine steps in order: cable and USB port, USB mode on the phone, Developer options and USB debugging, the "Allow USB debugging?" prompt, Windows drivers (official Google and phone-maker driver pages), Linux permissions (udev rules and the plugdev group), restarting the adb server (computer only), fastboot mode, and RootForge's own USB permission (phone app only). It uses what the scan already saw to mark one step **Likely cause**: nothing seen points at the cable; on the phone app, a phone without USB permission points at that permission, and an unrecognised USB device at the USB mode; on a computer, `unauthorized` points at the prompt, `no permissions` at Linux permissions, `offline` at the adb server, and a phone-like USB device that adb does not list at USB debugging. Steps that do not apply are marked **Not needed here**. **Scan again** re-runs the scan. The checklist only reads; it changes nothing on the phone.
 4. Read the Root plan and the Root wizard. Open the tool you need for that phone. Do not skip the erase line or the typed phrase.
 
 ### Support table
