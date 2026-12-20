@@ -820,6 +820,227 @@ class HostController(
         return adbPull("${RootPaths.DOWNLOAD_DIR}/$remoteName", remoteName)
     }
 
+    suspend fun oneTapRootProbe(): Result<Triple<ai.rootforge.os.root.RootDeviceProbe, ai.rootforge.os.root.RootRecommendation, ai.rootforge.os.root.RootBackupRecord?>> =
+        operation("Check phone for One-Tap Root") { oneTapRootEngine().probe() }
+
+    suspend fun oneTapRootReadStock(probe: ai.rootforge.os.root.RootDeviceProbe, partition: String): Result<LibraryFile> =
+        operation("Read stock $partition image from phone") { oneTapRootEngine().readStockFromPhone(probe, partition) }
+
+    suspend fun oneTapRootBackupAndStage(
+        probe: ai.rootforge.os.root.RootDeviceProbe,
+        stockImage: LibraryFile,
+        manager: RootManager,
+        partition: String,
+    ): Result<ai.rootforge.os.root.RootBackupRecord> =
+        operation("Back up stock image and stage for ${manager.label}") {
+            oneTapRootEngine().backupAndStage(probe, stockImage, manager, partition)
+        }
+
+    suspend fun oneTapRootPullPatched(
+        probe: ai.rootforge.os.root.RootDeviceProbe,
+        manager: RootManager,
+        backup: ai.rootforge.os.root.RootBackupRecord,
+    ): Result<Pair<LibraryFile, ai.rootforge.os.root.RootBackupRecord>> =
+        operation("Pull and verify patched ${manager.label} image") {
+            oneTapRootEngine().pullAndVerifyPatched(probe, manager, backup)
+        }
+
+    suspend fun oneTapRootBootOnce(
+        probe: ai.rootforge.os.root.RootDeviceProbe,
+        patchedImage: LibraryFile,
+        partition: String,
+    ): Result<Unit> =
+        operation("Boot ${patchedImage.name} once to test") {
+            oneTapRootEngine().bootOnceToTest(probe, patchedImage, partition)
+        }
+
+    suspend fun oneTapRootFlash(
+        probe: ai.rootforge.os.root.RootDeviceProbe,
+        backup: ai.rootforge.os.root.RootBackupRecord,
+        patchedImage: LibraryFile,
+        partition: String,
+        manager: RootManager,
+    ): Result<Unit> =
+        operation("One-Tap Root (${manager.label} on $partition)") {
+            oneTapRootEngine().flashOneTap(probe, backup, patchedImage, partition, manager)
+        }
+
+    suspend fun oneTapRootVerify(manager: RootManager): Result<ai.rootforge.os.root.RootVerifyResult> =
+        operation("Verify ${manager.label} root") {
+            oneTapRootEngine().verifyRoot(manager)
+        }
+
+    suspend fun oneTapRootUndo(
+        probe: ai.rootforge.os.root.RootDeviceProbe?,
+        backup: ai.rootforge.os.root.RootBackupRecord,
+    ): Result<Unit> =
+        operation("One-Tap Undo (restore original ${backup.partition})") {
+            oneTapRootEngine().undoOneTap(probe, backup)
+        }
+
+    private fun oneTapRootEngine(): ai.rootforge.os.root.OneTapRootEngine =
+        ai.rootforge.os.root.OneTapRootEngine(library, approvals, log, DesktopOneTapRootBridge())
+
+    private inner class DesktopOneTapRootBridge : ai.rootforge.os.root.OneTapRootBridge {
+        override suspend fun currentMode(): TargetMode? = active?.mode
+
+        override suspend fun readProbe(): ai.rootforge.os.root.RootDeviceProbe {
+            val target = active
+            if (target?.mode == TargetMode.FASTBOOT) {
+                val vars = getvarAll()
+                val identity = DeviceIdentityParser.fromFastboot(vars, target)
+                publishIdentity(identity)
+                val hasInitBoot = when {
+                    vars.keys.any { it.startsWith("has-slot:init_boot") || it.startsWith("partition-size:init_boot") } -> true
+                    vars.keys.any { it.startsWith("partition-size:boot") } -> false
+                    else -> null
+                }
+                return ai.rootforge.os.root.RootDeviceProbe(
+                    identity = identity,
+                    hasInitBoot = hasInitBoot,
+                )
+            }
+            val propsRaw = adb(listOf("shell", "getprop"), 20_000).output
+            val props = DeviceIdentityParser.parseGetpropDump(propsRaw)
+            val pkgs = adb(listOf("shell", "pm", "list", "packages"), 30_000).output
+            val identity = if (target != null) {
+                DeviceIdentityParser.fromAdb(props, pkgs, target)
+            } else {
+                DeviceIdentityParser.fromAdb(props, pkgs)
+            }
+            publishIdentity(identity)
+            val kernelRaw = adb(listOf("shell", "uname", "-r"), 10_000).output.trim().ifBlank { null }
+            val byName = adb(listOf("shell", "ls", "/dev/block/by-name"), 10_000).output
+            val hasInitBoot = when {
+                byName.lines().any { it.trim().startsWith("init_boot") } -> true
+                byName.lines().any { it.trim().startsWith("boot") } -> false
+                else -> null
+            }
+            val batteryOut = adb(listOf("shell", "dumpsys", "battery"), 15_000).output
+            val battery = ai.rootforge.os.health.PhoneHealth.parseBattery(batteryOut)
+            val charging = battery.power?.let { !it.equals("Battery", ignoreCase = true) }
+            val suOut = runCatching { adb(listOf("shell", "su", "-c", "id"), 10_000) }.getOrNull()
+            val rooted = suOut?.ok == true && suOut.output.contains("uid=0")
+            val firstApi = (props["ro.board.first_api_level"] ?: props["ro.product.first_api_level"])?.toIntOrNull()
+            return ai.rootforge.os.root.RootDeviceProbe(
+                identity = identity,
+                kernelRaw = kernelRaw,
+                cpuAbi = props["ro.product.cpu.abi"]?.trim()?.ifBlank { null },
+                firstApiLevel = firstApi,
+                hasInitBoot = hasInitBoot,
+                currentRootActive = rooted,
+                batteryPercent = battery.levelPercent,
+                batteryCharging = charging,
+            )
+        }
+
+        override suspend fun readStockPartitionViaSu(partition: String, slotSuffix: String, saveAsName: String): LibraryFile {
+            require(partition == "boot" || partition == "init_boot") { "Unsupported partition: $partition" }
+            require(slotSuffix == "" || slotSuffix == "_a" || slotSuffix == "_b") { "Unsupported slot suffix: $slotSuffix" }
+            val remote = "/data/local/tmp/rf-stock-$partition.img"
+            val block = "/dev/block/by-name/$partition$slotSuffix"
+            val dd = adb(listOf("shell", "su -c 'dd if=$block of=$remote bs=4096 && chmod 644 $remote'"), 120_000)
+            if (!dd.ok) throw IOException("Could not read $block as root: ${dd.output.ifBlank { "dd exited ${dd.exit}" }}")
+            val dest = library.fileFor(saveAsName)
+            try {
+                val pull = adb(listOf("pull", remote, dest.absolutePath), 180_000)
+                if (!pull.ok) throw IOException("Could not pull $remote: ${pull.output}")
+                library.refresh()
+                return LibraryFile(dest.name, dest)
+            } finally {
+                runCatching { adb(listOf("shell", "rm", "-f", remote), 10_000) }
+            }
+        }
+
+        override suspend fun stageBootImage(image: LibraryFile) {
+            val remote = RootPaths.stagedBootPath()
+            log.command("adb push ${image.name} $remote")
+            val r = adb(listOf("push", image.file.absolutePath, remote), 120_000)
+            log.out(r.output)
+            if (!r.ok) throw IOException(r.output.ifBlank { "adb push failed" })
+        }
+
+        override suspend fun launchManager(manager: RootManager) {
+            log.command("adb shell monkey -p ${manager.packageName}")
+            val r = adb(listOf("shell", "monkey", "-p", manager.packageName, "-c", "android.intent.category.LAUNCHER", "1"), 30_000)
+            log.out(r.output)
+        }
+
+        override suspend fun findAndPullPatched(manager: RootManager): LibraryFile {
+            val r = adb(listOf("shell", "ls", "-t", RootPaths.DOWNLOAD_DIR), 15_000)
+            val remoteName = r.output.lines().map { it.trim() }
+                .firstOrNull { it.startsWith(manager.patchedPrefix) && it.endsWith(".img") }
+                ?: throw IOException("No ${manager.patchedPrefix}*.img found in ${RootPaths.DOWNLOAD_DIR} yet. Finish patching in ${manager.label} first.")
+            require(Regex("[A-Za-z0-9._-]+\\.img").matches(remoteName)) { "unexpected file name" }
+            val dest = library.fileFor(remoteName)
+            val pull = adb(listOf("pull", "${RootPaths.DOWNLOAD_DIR}/$remoteName", dest.absolutePath), 180_000)
+            if (!pull.ok) throw IOException(pull.output.ifBlank { "adb pull failed" })
+            library.refresh()
+            return LibraryFile(dest.name, dest)
+        }
+
+        override suspend fun rebootToBootloader() {
+            log.command("adb reboot bootloader")
+            val r = adb(listOf("reboot", "bootloader"), 30_000)
+            if (!r.ok) throw IOException(r.output.ifBlank { "adb reboot bootloader failed" })
+        }
+
+        override suspend fun waitForFastboot(timeoutMs: Long): Boolean {
+            val wantSerial = active?.serial?.takeIf { it.isNotBlank() && !it.contains(':') }
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (System.currentTimeMillis() < deadline) {
+                val fbExe = tools.fastboot ?: return false
+                val r = runner.run(fbExe, listOf("devices"), 5_000)
+                val found = HostDevices.parseFastboot(r.output)
+                val match = if (wantSerial != null) found.firstOrNull { it.serial == wantSerial } else found.firstOrNull()
+                if (match != null) {
+                    active = match
+                    linkState.value = LinkState.Connected(TargetMode.FASTBOOT, match.publicLabel())
+                    return true
+                }
+                kotlinx.coroutines.delay(1500)
+            }
+            return false
+        }
+
+        override suspend fun fastbootGetvarAll(): Map<String, String> = getvarAll()
+
+        override suspend fun fastbootFlash(partition: String, image: LibraryFile) {
+            log.command("fastboot flash $partition ${image.name}")
+            val r = fastboot(listOf("flash", partition, image.file.absolutePath), 600_000)
+            log.out(r.output)
+            if (!r.ok) throw IOException(r.output.ifBlank { "fastboot flash failed" })
+        }
+
+        override suspend fun fastbootBoot(image: LibraryFile) {
+            log.command("fastboot boot ${image.name}")
+            val r = fastboot(listOf("boot", image.file.absolutePath), 180_000)
+            log.out(r.output)
+            if (!r.ok) throw IOException(r.output.ifBlank { "fastboot boot failed" })
+        }
+
+        override suspend fun fastbootRebootSystem() {
+            log.command("fastboot reboot")
+            val r = fastboot(listOf("reboot"), 30_000)
+            log.out(r.output)
+            if (!r.ok) throw IOException(r.output.ifBlank { "fastboot reboot failed" })
+        }
+
+        override suspend fun verifyRootStatus(manager: RootManager): ai.rootforge.os.root.RootVerifyResult {
+            val pkgs = runCatching { adb(listOf("shell", "pm", "list", "packages"), 20_000).output }.getOrDefault("")
+            val installed = pkgs.contains("package:${manager.packageName}")
+            val su = runCatching { adb(listOf("shell", "su", "-c", "id"), 15_000) }.getOrNull()
+            val out = su?.output?.trim().orEmpty()
+            val rooted = su?.ok == true && out.contains("uid=0")
+            val summary = when {
+                rooted -> "Root is active (uid=0) with ${manager.label}."
+                installed -> "${manager.label} is installed, but shell root did not answer uid=0 yet. Open ${manager.label} on the phone to finish setup or allow shell access."
+                else -> "Root is not active yet and ${manager.label} was not found in installed packages."
+            }
+            return ai.rootforge.os.root.RootVerifyResult(rooted, out, installed, summary)
+        }
+    }
+
     suspend fun buildModule(spec: ModuleSpec): Result<BuiltModule> = operation("Build module ${spec.id}") {
         val built = ModuleBuilder.build(spec)
         library.fileFor(built.fileName).writeBytes(built.zip)
