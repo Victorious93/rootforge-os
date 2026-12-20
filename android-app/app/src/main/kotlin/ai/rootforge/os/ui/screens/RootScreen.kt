@@ -187,6 +187,14 @@ private fun OneTapRootView(state: AppUiState, actions: AppActions) {
         }
     }
 
+    PixelFirmwareCard(
+        state = state,
+        actions = actions,
+        phone = probe?.identity,
+        partition = if (probe != null) partition else null,
+        onUseStock = { stockImage = it },
+    )
+
     ForgeCard(
         "3. Original startup image & safe backup",
         "RootForge saves and verifies your original $partition image before touching the phone",

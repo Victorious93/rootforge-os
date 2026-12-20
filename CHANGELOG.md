@@ -7,6 +7,11 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Official Pixel firmware helper (2026-12-20)
+- Root screen, One-Tap Root tab (phone app and desktop): **Need the stock file? Official Pixel helper**. It opens by itself when the checked phone is a Google Pixel. It shows the Pixel model, the build number from the phone, and whether the stock file is `init_boot.img` (Pixel 7 and newer) or `boot.img` (Pixel 6 and older), or `boot.img` when the chosen root app is APatch. It links only to Google's official factory image and full OTA pages (`developers.google.com/android/images#<codename>` and `/ota#<codename>`).
+- The user imports the factory image zip downloaded from Google and pastes the SHA-256 Google prints next to it. RootForge refuses a mismatch, a factory image for a different Pixel, unsafe paths inside either zip (zip-slip), damaged zips, and oversized entries. It opens the nested `image-<codename>-<build>.zip`, takes out `init_boot.img` or `boot.img`, checks the Android boot image header, saves it in `pixel-firmware/<codename>-<build>/` with its SHA-256, copies it into the library, and selects it as the original startup image in step 3. A build number different from the phone's is shown as a warning. Full OTA zips are not unpacked.
+- `:core` `PixelFirmwareHelper` (+20 tests). Nothing is written to the phone. Not run on a phone or a desktop window.
+
 ### TWRP published checksums (2026-12-20)
 - Custom Recovery, phone app and desktop: before a TWRP download, the app fetches the `.md5` and `.sha256` files TWRP keeps next to each image (with the file's page as Referer) and refuses the download if either does not match. Only a one-line checksum for that file name counts; an HTML answer, a list of several files or another file's checksum is ignored and the log says no checksum was found. The install step re-checks the same digests, and the screen shows the published SHA-256.
 - `:core` `RecoveryCatalogClient.withPublishedChecksums` and `RecoveryChecksum.publishedDigest` (+4 tests). Not run against `dl.twrp.me` (denied by this session's network policy), a phone or a desktop window.
