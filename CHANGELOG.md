@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### App manager (2026-12-21)
+- ADB screen, phone app and desktop: **App manager** shows one app's version, target SDK, install and update dates, installer, enabled and stopped state, and permissions, read from `dumpsys package` for user 0. **Open** (`monkey` launcher intent), **Force stop**, **Grant** / **Revoke** a runtime permission (asks first), and **Clear data** (`pm clear`, typed `CLEAR DATA`).
+- `:core` `AppManager` parses `dumpsys package` (first `Package [...]` block only, so an updated system app's factory copy is skipped; user 0 only) and `AppManagerRunner` runs the actions over either shell (+7 tests). Package and permission names must be plain names or nothing is sent. Not run on a phone or a desktop window.
+
 ### Multi-phone check-up report (2026-12-20)
 - New **Multi-phone check-up** screen in the menu of the phone app and the PC app. **Check all phones** reads every connected phone at once (USB, Wireless debugging, recovery, fastboot, phones seen but not allowed or offline, and Qualcomm 9008), and in the phone app also **this phone** when ticked. It shows a summary (phones checked, running Android, fastboot, recovery, not reachable, rooted, unlockable in 2026, need attention, ready) and one card per phone: mode, maker, model, codename, Android version, battery and storage, 2026 unlock answer, root status, and Play Integrity estimate (labelled as an estimate).
 - **Export Markdown**, **Export CSV**, **Copy Markdown** and **Copy CSV**. Reports are saved in the library folder. Serial numbers show only the last four characters, text that looks like a password or token is hidden, and CSV cells that start with `=` `+` `-` or `@` are saved as text so a spreadsheet does not run them as formulas.
