@@ -11,6 +11,8 @@ matrix: `docs/PLATFORM_SUPPORT.md`. Security: `docs/SECURITY_MODEL.md`. Plan:
 
 ## PROJECT STATE
 
+> **Update 2026-12-21 (running processes):** branch `record-goldens/processes`, on `main` `adf1fb2` (#143). ADB screen **Running processes** (phone app + desktop): top 30 by memory from `ps`, Stop (force stop) on app processes. `:core` `processes/ProcessList.kt` (+3 tests). `:core:test` **724/0** (2 skipped), `bash tests/run-tests.sh` 1113/0, `bash tests/lint.sh` clean. `:app` / `:desktop` compile in CI only. **Not run on a phone or a desktop window.**
+
 > **Update 2026-12-21 (app manager):** branch `record-goldens/app-manager`, on `main` `4e7742f` (#142). ADB screen **App manager** (phone app + desktop): details from `dumpsys package` (user 0, first package block), Open, Force stop, Grant/Revoke a runtime permission (confirm), Clear data (typed `CLEAR DATA`). `:core` `apps/AppManager.kt` (+7 tests). `:core:test` **721/0** (2 skipped). `bash tests/run-tests.sh` passes, `bash tests/lint.sh` clean. `:app` / `:desktop` compile in CI only (Google Maven blocked here). **Not run on a phone or a desktop window.**
 
 > **Update 2026-12-20 (One-Tap Root partition match):** branch `cursor/critical-bug-detection-automation-5b12`, on `main` `1afb3f9` (#138). One-Tap Root refuses to flash when the saved backup partition does not match the partition about to be written, and refuses a stock/patched image whose header kernel size does not match `boot` vs `init_boot`. `:core` `partitionImageMismatch`. `:core:test` **685/0** (2 skipped), `:desktop:test` **16/0**, `bash tests/run-tests.sh` **1113/0**, `bash tests/lint.sh` clean (shellcheck 0.11.0 via the repo wheel). `:app` not compiled here (no Android SDK). **Not run on a phone or a desktop window.**

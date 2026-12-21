@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Running processes (2026-12-21)
+- ADB screen, phone app and desktop: **Running processes** lists the 30 processes using the most memory (and CPU where `ps` reports it). An app's process has a **Stop** button (force stop); system processes have none.
+- `:core` `ProcessList` reads toybox `ps -o`, plain `ps -A` and the Android 7 `ps` layout from their header line, and skips kernel threads and its own `ps`/`sh` (+3 tests). Not run on a phone or a desktop window.
+
 ### App manager (2026-12-21)
 - ADB screen, phone app and desktop: **App manager** shows one app's version, target SDK, install and update dates, installer, enabled and stopped state, and permissions, read from `dumpsys package` for user 0. **Open** (`monkey` launcher intent), **Force stop**, **Grant** / **Revoke** a runtime permission (asks first), and **Clear data** (`pm clear`, typed `CLEAR DATA`).
 - `:core` `AppManager` parses `dumpsys package` (first `Package [...]` block only, so an updated system app's factory copy is skipped; user 0 only) and `AppManagerRunner` runs the actions over either shell (+7 tests). Package and permission names must be plain names or nothing is sent. Not run on a phone or a desktop window.
