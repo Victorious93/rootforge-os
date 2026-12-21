@@ -376,6 +376,9 @@ class AppActionsImpl(
     override fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit) {
         scope.launch { controller.adbAppDetails(packageName).onSuccess { then(it) } }
     }
+    override fun adbProcesses(then: (List<ai.rootforge.os.processes.RunningProcess>) -> Unit) {
+        scope.launch { controller.adbProcesses().onSuccess { then(it) } }
+    }
     override fun adbAppAction(action: ai.rootforge.os.apps.AppAction, then: (Boolean) -> Unit) {
         scope.launch { controller.adbAppAction(action).onSuccess { then(it) } }
     }
