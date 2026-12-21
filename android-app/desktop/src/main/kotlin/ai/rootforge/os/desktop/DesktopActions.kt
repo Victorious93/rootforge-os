@@ -317,6 +317,14 @@ class DesktopActions(
     override fun adbDeviceCheck() { scope.launch { controller.adbDeviceCheck() } }
     override fun adbListPackages(thirdPartyOnly: Boolean) { scope.launch { controller.adbListPackages(thirdPartyOnly) } }
     override fun adbScreenInfo() { scope.launch { controller.adbScreenInfo() } }
+    override fun multiPhoneCheckup(includeThisPhone: Boolean, then: (ai.rootforge.os.checkup.MultiPhoneReport) -> Unit) {
+        scope.launch { controller.multiPhoneCheckup().onSuccess { then(it) } }
+    }
+
+    override fun saveCheckupReport(report: ai.rootforge.os.checkup.MultiPhoneReport, csv: Boolean, then: (LibraryFile) -> Unit) {
+        scope.launch { controller.saveCheckupReport(report, csv).onSuccess { then(it) } }
+    }
+
     override fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit) { scope.launch { controller.adbHealth().onSuccess { then(it) } } }
     override fun integrityCheckup(thisPhone: Boolean, then: (ai.rootforge.os.integrity.IntegrityCheckup) -> Unit) {
         if (thisPhone) {
