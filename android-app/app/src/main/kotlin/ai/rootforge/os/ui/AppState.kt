@@ -258,6 +258,8 @@ interface AppActions {
     fun adbScreenInfo()
     /** Reads the connected phone's battery and storage. */
     fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit)
+    fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit)
+    fun adbAppAction(action: ai.rootforge.os.apps.AppAction, then: (Boolean) -> Unit)
 
     /** Read-only Play Integrity check-up. [thisPhone] reads this phone itself (phone app only); otherwise the connected phone. */
     fun integrityCheckup(thisPhone: Boolean, then: (ai.rootforge.os.integrity.IntegrityCheckup) -> Unit) = Unit
@@ -394,6 +396,8 @@ object NoopActions : AppActions {
     override fun debloatApply(plan: DebloatPlan.Ready, dryRun: Boolean, then: () -> Unit) = Unit
     override fun adbScreenInfo() = Unit
     override fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit) = Unit
+    override fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit) = Unit
+    override fun adbAppAction(action: ai.rootforge.os.apps.AppAction, then: (Boolean) -> Unit) = Unit
     override fun adbScreenshot() = Unit
     override fun mirrorScreen() = Unit
     override fun adbScreenRecord(seconds: Int) = Unit
