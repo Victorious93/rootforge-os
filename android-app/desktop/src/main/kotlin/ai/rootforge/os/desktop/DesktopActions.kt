@@ -357,6 +357,9 @@ class DesktopActions(
     override fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit) {
         scope.launch { controller.adbAppDetails(packageName).onSuccess { then(it) } }
     }
+    override fun adbProperties(then: (List<ai.rootforge.os.props.PhoneProperty>) -> Unit) {
+        scope.launch { controller.adbProperties().onSuccess { then(it) } }
+    }
     override fun adbProcesses(then: (List<ai.rootforge.os.processes.RunningProcess>) -> Unit) {
         scope.launch { controller.adbProcesses().onSuccess { then(it) } }
     }

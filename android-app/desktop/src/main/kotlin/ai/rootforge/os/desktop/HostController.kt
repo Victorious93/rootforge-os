@@ -384,6 +384,14 @@ class HostController(
         }
     }
 
+    /** The phone's system properties (`getprop`), read-only. Serial and IMEI values come back masked. */
+    suspend fun adbProperties(): Result<List<ai.rootforge.os.props.PhoneProperty>> = operation("Phone properties") {
+        log.command("adb shell getprop")
+        val props = ai.rootforge.os.props.PhoneProperties.parse(adb(listOf("shell", ai.rootforge.os.props.PhoneProperties.COMMAND), 30_000).output)
+        log.info("${props.size} properties read (serial and IMEI values masked).")
+        props
+    }
+
     /** The phone's running processes (`ps`), read-only. */
     suspend fun adbProcesses(): Result<List<ai.rootforge.os.processes.RunningProcess>> = operation("Running processes") {
         log.command("adb shell ${ai.rootforge.os.processes.ProcessList.COMMAND}")
