@@ -1197,6 +1197,87 @@ class TargetController(
             LibraryFile(name, dest)
         }
 
+    // ----- Factory image flash -----------------------------------------------------------------------------
+
+    suspend fun factoryCheckPhone(): Result<ai.rootforge.os.factory.FactoryPhoneCheck> =
+        operation("Factory image flash: check phone") { factoryEngine().checkPhone() }
+
+    suspend fun factoryPrepare(zip: LibraryFile, sha256: String, expectedCodename: String?): Result<ai.rootforge.os.factory.FactoryPrepareResult> =
+        operation("Factory image flash: verify & prepare ${zip.name}") { factoryEngine().prepare(zip.file, sha256, expectedCodename) }
+
+    fun factoryPlan(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        phone: ai.rootforge.os.factory.FactoryPhoneCheck?,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+    ): ai.rootforge.os.factory.FactoryFlashPlan = factoryEngine().plan(image, phone, mode)
+
+    suspend fun factoryFlash(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+    ): Result<ai.rootforge.os.factory.FactoryFlashOutcome> =
+        operation("Factory image flash (${mode.label})") { factoryEngine().flash(image, mode) }
+
+    private fun factoryEngine(): ai.rootforge.os.factory.FactoryFlashEngine =
+        ai.rootforge.os.factory.FactoryFlashEngine(library, approvals, log, AndroidFactoryFlashBridge())
+
+    private inner class AndroidFactoryFlashBridge : ai.rootforge.os.factory.FactoryFlashBridge {
+        override val hasHostFastbootUpdate: Boolean = false
+        override val singleDownloadLimit: Long = 0xFFFFFFFFL
+
+        override suspend fun connectedMode(): TargetMode? = if (activeTarget != null || fastboot != null || adb?.connected == true) currentMode else null
+
+        override suspend fun fastbootGetvarAll(): Map<String, String> = requireFastboot().getvarAll()
+
+        override suspend fun flashPartition(partition: String, image: File) {
+            val fb = requireFastboot()
+            val max = fb.maxDownloadSize()
+            if (max != null && image.length() > max) {
+                throw IOException(
+                    "${image.name} (${ai.rootforge.os.core.humanSize(image.length())}) is larger than the phone accepts in one piece " +
+                        "(${ai.rootforge.os.core.humanSize(max)}). The phone app cannot split it; use the PC app for this factory image.",
+                )
+            }
+            image.inputStream().buffered().use {
+                fb.flash(partition, it, image.length(), { d, t -> setProgress("Writing $partition", d, t) }) { line -> log.out(line) }
+            }
+            clearProgress()
+        }
+
+        override suspend fun erasePartition(partition: String) = requireFastboot().erase(partition)
+
+        override suspend fun downloadAndCommand(image: File, command: String) {
+            image.inputStream().buffered().use { requireFastboot().downloadAndCommand(command, it, image.length()) { line -> log.out(line) } }
+        }
+
+        override suspend fun rebootBootloader() {
+            runCatching { requireFastboot().reboot(RebootTarget.BOOTLOADER) }
+        }
+
+        override suspend fun rebootFastbootd() {
+            runCatching { requireFastboot().reboot(RebootTarget.FASTBOOTD) }
+        }
+
+        override suspend fun rebootSystem() {
+            runCatching { fastboot?.reboot(RebootTarget.SYSTEM) }
+        }
+
+        override suspend fun waitForFastboot(timeoutMs: Long): Boolean {
+            kotlinx.coroutines.delay(3000)
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (System.currentTimeMillis() < deadline) {
+                if (currentMode == TargetMode.FASTBOOT && fastboot != null) {
+                    if (runCatching { fastboot!!.getvar("product") }.isSuccess) return true
+                }
+                kotlinx.coroutines.delay(1000)
+            }
+            return false
+        }
+
+        override suspend fun hostFastbootUpdate(imageZip: File, wipe: Boolean, onLine: (String) -> Unit) {
+            throw IOException("The phone app runs the update steps itself.")
+        }
+    }
+
     // ----- Bootloop rescue ---------------------------------------------------------------------------------
 
     suspend fun rescueCheck(): Result<Pair<ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>>> =

@@ -203,6 +203,32 @@ class AppActionsImpl(
         scope.launch { controller.rescueSwitchSlot() }
     }
 
+    override fun factoryCheckPhone(then: (ai.rootforge.os.factory.FactoryPhoneCheck) -> Unit) {
+        scope.launch { controller.factoryCheckPhone().onSuccess { then(it) } }
+    }
+
+    override fun factoryPrepare(zip: LibraryFile, sha256: String, expectedCodename: String?, then: (ai.rootforge.os.factory.FactoryPrepareResult) -> Unit) {
+        scope.launch { controller.factoryPrepare(zip, sha256, expectedCodename).onSuccess { then(it) }.onFailure { then(ai.rootforge.os.factory.FactoryPrepareResult.Failed(it.message ?: "Could not check the factory image.")) } }
+    }
+
+    override fun factoryPlan(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        phone: ai.rootforge.os.factory.FactoryPhoneCheck?,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+    ): ai.rootforge.os.factory.FactoryFlashPlan = controller.factoryPlan(image, phone, mode)
+
+    override fun factoryFlash(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+        then: (ai.rootforge.os.factory.FactoryFlashOutcome) -> Unit,
+    ) {
+        scope.launch {
+            controller.factoryFlash(image, mode)
+                .onSuccess { then(it) }
+                .onFailure { then(ai.rootforge.os.factory.FactoryFlashOutcome.Refused(it.message ?: "Factory image flash failed.")) }
+        }
+    }
+
 
     override fun pixelVerifyFactoryZip(zip: LibraryFile, sha256: String, then: (ai.rootforge.os.core.DigestCheck) -> Unit) {
         scope.launch {

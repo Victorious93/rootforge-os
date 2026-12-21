@@ -170,6 +170,29 @@ interface AppActions {
     fun rescueRestore(fileName: String)
     fun rescueSwitchSlot()
 
+    /** Factory image flash: reads the phone in fastboot (read-only). */
+    fun factoryCheckPhone(then: (ai.rootforge.os.factory.FactoryPhoneCheck) -> Unit) = Unit
+
+    /** Factory image flash: checks the factory zip against Google's SHA-256, unpacks it safely, writes safety files. Library only. */
+    fun factoryPrepare(zip: LibraryFile, sha256: String, expectedCodename: String?, then: (ai.rootforge.os.factory.FactoryPrepareResult) -> Unit) = Unit
+
+    /** Factory image flash: the numbered plan preview. Read-only. */
+    fun factoryPlan(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        phone: ai.rootforge.os.factory.FactoryPhoneCheck?,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+    ): ai.rootforge.os.factory.FactoryFlashPlan? = null
+
+    /** Factory image flash: runs the plan after the typed confirmation. Writes to the phone. */
+    fun factoryFlash(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+        then: (ai.rootforge.os.factory.FactoryFlashOutcome) -> Unit,
+    ) = Unit
+
+    /** True on the PC app, which uses Google's fastboot tool for the update step. */
+    val factoryUsesHostFastboot: Boolean get() = false
+
     /** Pixel helper: checks an imported factory image zip against the SHA-256 copied from Google's page. Runs off the phone. */
     fun pixelVerifyFactoryZip(zip: LibraryFile, sha256: String, then: (ai.rootforge.os.core.DigestCheck) -> Unit) = Unit
 
