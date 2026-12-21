@@ -42,6 +42,12 @@ jobs:
       - name: Packaging tools
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends fakeroot binutils
 
+      - name: Desktop unit tests
+        # The desktop module's own tests (One-Tap Root, Bootloop rescue,
+        # settings, ...). Until now CI only ran :core:test and packaged
+        # :desktop, so a desktop regression could ship unnoticed.
+        run: ./gradlew :desktop:test --no-daemon --stacktrace
+
       - name: Core tests and Linux packages
         run: ./gradlew :core:test :desktop:packageDeb :desktop:packageAppImage :desktop:packageDistributionForCurrentOS --no-daemon --stacktrace
 
