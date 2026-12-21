@@ -1073,11 +1073,11 @@ when behaviour changes; keep PROJECT STATE current. Don't: fabricate, claim unve
 features, commit secrets or artifacts, leave PROJECT STATE stale, flash real devices,
 merge, tag or publish without being asked.
 
-## Don's standing rules (apply to every change)
+## Victorious's standing rules (apply to every change)
 - Work on a branch and open a PR. Never push to `main`.
 - Never merge a PR, and never ask to merge one, until every test/check on the PR passes.
 - Never commit secrets (API keys, tokens, keystore passwords, `.env` files, credentials).
 - Don't claim something works unless it was actually tested; say what was and wasn't run.
 
-Where older text here or in `AGENTS.md` says "open a PR only when asked", Don's standing
+Where older text here or in `AGENTS.md` says "open a PR only when asked", Victorious's standing
 rule above wins: changes go on a branch and through a PR.
