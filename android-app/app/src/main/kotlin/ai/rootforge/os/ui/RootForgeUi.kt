@@ -4,6 +4,7 @@ import ai.rootforge.os.catalog.CatalogRecoveryPrefill
 import ai.rootforge.os.core.LinkState
 import ai.rootforge.os.ui.screens.AdbScreen
 import ai.rootforge.os.ui.screens.BootloopRescueScreen
+import ai.rootforge.os.ui.screens.MultiPhoneCheckupScreen
 import ai.rootforge.os.ui.screens.DashboardScreen
 import ai.rootforge.os.ui.screens.DevicesScreen
 import ai.rootforge.os.ui.screens.EdlScreen
@@ -93,6 +94,7 @@ enum class Destination(val title: String, val icon: ImageVector) {
     Edl("MSM / EDL", Icons.Filled.Memory),
     Root("Root / Patching", Icons.Filled.Security),
     BootloopRescue("Bootloop rescue", Icons.Filled.HealthAndSafety),
+    MultiPhoneCheckup("Multi-phone check-up", Icons.Filled.Devices),
     Modules("Modules", Icons.Filled.Extension),
     Recovery("Recovery", Icons.Filled.SettingsBackupRestore),
     CustomRecovery("Custom Recovery", Icons.Filled.SystemUpdateAlt),
@@ -197,6 +199,7 @@ fun RootForgeUi(state: AppUiState, actions: AppActions, startAt: Destination = D
                     Destination.Edl -> EdlScreen(state, actions)
                     Destination.Root -> RootScreen(state, actions, onOpenRescue = { current = Destination.BootloopRescue })
                     Destination.BootloopRescue -> BootloopRescueScreen(state, actions)
+                    Destination.MultiPhoneCheckup -> MultiPhoneCheckupScreen(state, actions)
                     Destination.Modules -> ModulesScreen(state, actions, onOpenLinks = { current = Destination.Links })
                     Destination.Recovery -> RecoveryScreen(state, actions)
                     Destination.CustomRecovery -> CustomRecoveryScreen(

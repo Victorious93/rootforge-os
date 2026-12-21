@@ -1044,6 +1044,159 @@ class TargetController(
             oneTapRootEngine().undoOneTap(probe, backup)
         }
 
+
+    // ----- Multi-phone check-up ----------------------------------------------------------------------------
+
+    /**
+     * Read-only check-up of every phone this phone sees over USB, the phone connected over Wireless
+     * debugging, and optionally this phone itself. Reads only: getprop, pm list packages, dumpsys battery,
+     * df, getenforce, fastboot getvar all. Phones that are not the connected one are opened, read and closed
+     * again, like the read-only identify step; the connected phone stays connected.
+     */
+    suspend fun multiPhoneCheckup(includeThisPhone: Boolean): Result<ai.rootforge.os.checkup.MultiPhoneReport> =
+        operationOn(null, "Multi-phone check-up") {
+            usb.refresh()
+            val probes = mutableListOf<ai.rootforge.os.checkup.CheckupProbe>()
+            val all = usb.targets.value + wifiTargetState.value
+            for (target in all) {
+                probes += runCatching { androidCheckupProbe(target) }.getOrElse { e ->
+                    ai.rootforge.os.checkup.CheckupProbe(
+                        target,
+                        ai.rootforge.os.checkup.MultiPhoneCheckup.modeFromAndroid(target, null, target.isWifi, e.message ?: "failed"),
+                        identityState.value[target.rosterKey()],
+                        problems = listOf("This phone could not be read: " + (e.message ?: e.javaClass.simpleName)),
+                    )
+                }
+            }
+            if (includeThisPhone) probes += thisPhoneProbe()
+            val report = ai.rootforge.os.checkup.MultiPhoneCheckup.build(probes, checkupNow())
+            log.command("multi-phone check-up (read-only)")
+            report.summary.lines().forEach { log.out(it) }
+            report
+        }
+
+    private fun androidCheckupProbe(target: AttachedTarget): ai.rootforge.os.checkup.CheckupProbe {
+        val wifi = target.isWifi
+        val key = target.rosterKey()
+        val known = identityState.value[key]
+        if (!target.hasPermission && !wifi) {
+            return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.NO_PERMISSION, known, problems = listOf("Allow USB access for this phone on the Devices screen, then check again."))
+        }
+        if (target.mode == TargetMode.EDL) {
+            return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.EDL, known, problems = listOf("In emergency download mode the phone cannot answer questions about battery, root or integrity."))
+        }
+        if (target.mode == TargetMode.UNKNOWN) return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.UNKNOWN, known)
+        val active = activeTarget?.rosterKey() == key
+        if (wifi && !active) {
+            return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.OFFLINE, known, problems = listOf("Connect this phone over Wireless debugging first."))
+        }
+        var banner: String? = null
+        var identity = known
+        var health: String? = null
+        var integrity: String? = null
+        val problems = mutableListOf<String>()
+
+        fun readAdb(conn: AdbConnection) {
+            banner = conn.banner
+            val kind = banner?.substringBefore("::")?.trim()?.lowercase()
+            if (identity == null || DeviceRoster.isAccessStub(identity!!)) {
+                val pkgs = runCatching { conn.shell("pm list packages", timeoutMs = 15_000).output }.getOrDefault("")
+                identity = DeviceIdentityParser.fromAdb(conn.getprop(), pkgs, target)
+            }
+            if (kind == "recovery" || kind == "sideload") {
+                problems += "Battery, storage and Play Integrity signs can only be read while Android is running."
+                return
+            }
+            health = runCatching { conn.shell(ai.rootforge.os.health.PhoneHealth.COMMAND, timeoutMs = 30_000).output }.getOrNull()
+            if (health == null) problems += "Battery and storage could not be read."
+            integrity = runCatching { conn.shell(ai.rootforge.os.integrity.PlayIntegrityCheckup.COMMAND, timeoutMs = 30_000).output }.getOrNull()
+            if (integrity == null) problems += "Play Integrity signs could not be read."
+        }
+
+        if (target.mode == TargetMode.ADB) {
+            if (active) {
+                val conn = adb?.takeIf { it.connected }
+                    ?: return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.MultiPhoneCheckup.modeFromAndroid(target, null, wifi, "offline"), known, problems = listOf("The connected phone did not answer."))
+                readAdb(conn)
+            } else {
+                val transport = openTransport(target)
+                try {
+                    val conn = AdbConnection(transport, keyStore.loadOrCreate())
+                    try {
+                        conn.connect(promptTimeoutMs = 4_000)
+                    } catch (e: Exception) {
+                        runCatching { conn.close() }
+                        val mode = ai.rootforge.os.checkup.MultiPhoneCheckup.modeFromAndroid(target, null, wifi, e.message ?: "failed")
+                        val note = if (mode == ai.rootforge.os.checkup.CheckupMode.UNAUTHORIZED) {
+                            "Unlock this phone and tap Allow USB debugging, then check again."
+                        } else {
+                            "This phone did not answer over USB debugging."
+                        }
+                        return ai.rootforge.os.checkup.CheckupProbe(target, mode, known, problems = listOf(note))
+                    }
+                    readAdb(conn)
+                    conn.close()
+                } finally {
+                    runCatching { transport.close() }
+                }
+            }
+            return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.MultiPhoneCheckup.modeFromAndroid(target, banner, wifi), identity, health, integrity, problems)
+        }
+
+        // Fastboot
+        if (active) {
+            fastboot?.let { fb ->
+                if (identity == null) identity = DeviceIdentityParser.fromFastboot(fb.getvarAll { }, target)
+            }
+        } else {
+            val transport = openTransport(target)
+            try {
+                val fb = FastbootClient(transport)
+                identity = DeviceIdentityParser.fromFastboot(fb.getvarAll { }, target)
+                fb.close()
+            } catch (e: Exception) {
+                problems += "The bootloader did not answer."
+            } finally {
+                runCatching { transport.close() }
+            }
+        }
+        return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.FASTBOOT, identity, null, null, problems)
+    }
+
+    private fun thisPhoneProbe(): ai.rootforge.os.checkup.CheckupProbe {
+        fun sh(cmd: String): String? = runCatching {
+            ai.rootforge.os.recovery.ProcessCapture.run(listOf("sh", "-c", cmd), 30_000).output
+        }.getOrNull()
+        val props = localGetprop()
+        val pkgs = sh("pm list packages").orEmpty()
+        val identity = DeviceIdentityParser.fromAdb(props, pkgs, "this-phone", TargetMode.ADB)
+        val health = sh(ai.rootforge.os.health.PhoneHealth.COMMAND)
+        val integrity = sh(ai.rootforge.os.integrity.PlayIntegrityCheckup.COMMAND)
+            ?.let { ai.rootforge.os.integrity.PlayIntegrityCheckup.dropUntrustedPackageList(it) }
+        val problems = mutableListOf<String>()
+        if (health == null) problems += "Battery and storage could not be read."
+        if (integrity == null) problems += "Play Integrity signs could not be read."
+        val target = AttachedTarget("this-phone", 0, 0, TargetMode.ADB, null, true, "this-phone", android.os.Build.MODEL, android.os.Build.MANUFACTURER)
+        return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.THIS_PHONE, identity, health, integrity, problems)
+    }
+
+    private fun checkupNow(): String =
+        java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+
+    /** Saves a finished report as Markdown (csv = false) or CSV (csv = true) in the library folder. */
+    suspend fun saveCheckupReport(report: ai.rootforge.os.checkup.MultiPhoneReport, csv: Boolean): Result<LibraryFile> =
+        operationOn(null, "Save check-up report") {
+            val text = if (csv) ai.rootforge.os.checkup.MultiPhoneCheckup.toCsv(report, knownSerials())
+            else ai.rootforge.os.checkup.MultiPhoneCheckup.toMarkdown(report, knownSerials())
+            val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+            val name = ai.rootforge.os.checkup.MultiPhoneCheckup.fileName(stamp, if (csv) "csv" else "md")
+            val dest = library.fileFor(name)
+            dest.writeText(text)
+            library.refresh()
+            log.info("Saved the multi-phone check-up to the library as " + name + ".")
+            LibraryFile(name, dest)
+        }
+
     // ----- Bootloop rescue ---------------------------------------------------------------------------------
 
     suspend fun rescueCheck(): Result<Pair<ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>>> =
