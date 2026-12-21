@@ -1001,6 +1001,90 @@ class HostController(
             LibraryFile(name, dest)
         }
 
+    // ----- Factory image flash -----------------------------------------------------------------------------
+
+    suspend fun factoryCheckPhone(): Result<ai.rootforge.os.factory.FactoryPhoneCheck> =
+        operation("Factory image flash: check phone") { factoryEngine().checkPhone() }
+
+    suspend fun factoryPrepare(zip: LibraryFile, sha256: String, expectedCodename: String?): Result<ai.rootforge.os.factory.FactoryPrepareResult> =
+        operation("Factory image flash: verify & prepare ${zip.name}") { factoryEngine().prepare(zip.file, sha256, expectedCodename) }
+
+    fun factoryPlan(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        phone: ai.rootforge.os.factory.FactoryPhoneCheck?,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+    ): ai.rootforge.os.factory.FactoryFlashPlan = factoryEngine().plan(image, phone, mode)
+
+    suspend fun factoryFlash(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+    ): Result<ai.rootforge.os.factory.FactoryFlashOutcome> =
+        operation("Factory image flash (${mode.label})") { factoryEngine().flash(image, mode) }
+
+    private fun factoryEngine(): ai.rootforge.os.factory.FactoryFlashEngine =
+        ai.rootforge.os.factory.FactoryFlashEngine(library, approvals, log, DesktopFactoryFlashBridge())
+
+    private inner class DesktopFactoryFlashBridge : ai.rootforge.os.factory.FactoryFlashBridge {
+        override val hasHostFastbootUpdate: Boolean = true
+        override val singleDownloadLimit: Long? = null
+
+        override suspend fun connectedMode(): TargetMode? = active?.mode
+
+        override suspend fun fastbootGetvarAll(): Map<String, String> = getvarAll()
+
+        private fun runFb(args: List<String>, timeoutMs: Long) {
+            val r = fastboot(args, timeoutMs)
+            log.out(r.output)
+            if (!r.ok) throw IOException(r.output.ifBlank { "fastboot ${args.first()} failed" })
+        }
+
+        override suspend fun flashPartition(partition: String, image: File) =
+            runFb(listOf("flash", partition, image.absolutePath), 30 * 60_000L)
+
+        override suspend fun erasePartition(partition: String) = runFb(listOf("erase", partition), 10 * 60_000L)
+
+        override suspend fun downloadAndCommand(image: File, command: String) {
+            throw IOException("The PC app uses Google's fastboot tool for the update step.")
+        }
+
+        override suspend fun rebootBootloader() {
+            runCatching { fastboot(listOf("reboot-bootloader"), 30_000) }
+        }
+
+        override suspend fun rebootFastbootd() {
+            runCatching { fastboot(listOf("reboot-fastboot"), 30_000) }
+        }
+
+        override suspend fun rebootSystem() {
+            runCatching { fastboot(listOf("reboot"), 30_000) }
+        }
+
+        override suspend fun waitForFastboot(timeoutMs: Long): Boolean {
+            kotlinx.coroutines.delay(3000)
+            val wantSerial = active?.serial?.takeIf { it.isNotBlank() && !it.contains(':') }
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (System.currentTimeMillis() < deadline) {
+                val fbExe = tools.fastboot ?: return false
+                val found = HostDevices.parseFastboot(runner.run(fbExe, listOf("devices"), 5_000).output)
+                val match = if (wantSerial != null) found.firstOrNull { it.serial == wantSerial } else found.firstOrNull()
+                if (match != null) {
+                    active = match
+                    linkState.value = LinkState.Connected(TargetMode.FASTBOOT, match.publicLabel())
+                    return true
+                }
+                kotlinx.coroutines.delay(1500)
+            }
+            return false
+        }
+
+        override suspend fun hostFastbootUpdate(imageZip: File, wipe: Boolean, onLine: (String) -> Unit) {
+            val args = (if (wipe) listOf("-w") else emptyList()) + listOf("update", imageZip.absolutePath)
+            val r = fastboot(args, 90 * 60_000L)
+            r.output.lines().filter { it.isNotBlank() }.forEach(onLine)
+            if (!r.ok) throw IOException(r.output.lines().lastOrNull { it.isNotBlank() } ?: "fastboot update failed")
+        }
+    }
+
     // ----- Bootloop rescue ---------------------------------------------------------------------------------
 
     suspend fun rescueCheck(): Result<Pair<ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>>> =

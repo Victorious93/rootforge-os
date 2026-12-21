@@ -104,6 +104,13 @@ class FastbootClient(private val transport: BulkTransport) : Closeable {
         run("boot", timeoutMs = 60_000, onInfo = onInfo)
     }
 
+    /** Sends [size] bytes, then runs [command] on them (for example "update-super:super"). */
+    fun downloadAndCommand(command: String, input: InputStream, size: Long, timeoutMs: Long = 10 * 60_000L, onInfo: (String) -> Unit = {}) {
+        require(command.length <= MAX_COMMAND && command.none { it.code < 0x20 }) { "bad fastboot command" }
+        download(input, size)
+        run(command, timeoutMs = timeoutMs, onInfo = onInfo)
+    }
+
     fun erase(partition: String) {
         requirePartitionName(partition)
         run("erase:$partition", timeoutMs = 5 * 60_000L)
