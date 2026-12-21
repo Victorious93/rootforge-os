@@ -607,6 +607,24 @@ class TargetController(
             }
         }
 
+    /** What `dumpsys package` says about one app on the target, read-only. Null when it is not installed. */
+    suspend fun adbAppDetails(packageName: String): Result<ai.rootforge.os.apps.AppDetails?> = operation("App details") {
+        val conn = requireAdb()
+        ai.rootforge.os.apps.AppManagerRunner(log, approvals).details(packageName) { cmd ->
+            val r = conn.shell(cmd, timeoutMs = 30_000)
+            r.output to r.exitCode
+        }
+    }
+
+    /** The ADB session is captured before any confirm dialog, so the action never follows a different phone. */
+    suspend fun adbAppAction(action: ai.rootforge.os.apps.AppAction): Result<Boolean> = operation("${action.verb} app") {
+        val conn = requireAdb()
+        ai.rootforge.os.apps.AppManagerRunner(log, approvals).act(action) { cmd ->
+            val r = conn.shell(cmd, timeoutMs = 30_000)
+            r.output to r.exitCode
+        }
+    }
+
     /** Battery and storage of the connected phone, read-only. */
     suspend fun adbHealth(): Result<ai.rootforge.os.health.HealthReport> = operation("Phone health") {
         log.command("adb shell dumpsys battery; df -k /data /sdcard")

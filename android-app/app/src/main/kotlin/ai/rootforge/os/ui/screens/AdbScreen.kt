@@ -127,6 +127,8 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
             }
         }
 
+        AppManagerCard(state, actions)
+
         ForgeCard("Phone health", "Battery and storage of the connected phone", Icons.Filled.BatteryFull) {
             ActionButton("Check", Icons.Filled.BatteryFull, enabled = ready) { actions.adbHealth { health = it } }
             health?.let { report ->
