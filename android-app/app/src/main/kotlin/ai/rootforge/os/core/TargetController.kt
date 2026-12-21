@@ -625,6 +625,15 @@ class TargetController(
         }
     }
 
+    /** The target's running processes (`ps`), read-only. */
+    suspend fun adbProcesses(): Result<List<ai.rootforge.os.processes.RunningProcess>> = operation("Running processes") {
+        log.command("adb shell ${ai.rootforge.os.processes.ProcessList.COMMAND}")
+        val list = ai.rootforge.os.processes.ProcessList.parse(requireAdb().shell(ai.rootforge.os.processes.ProcessList.COMMAND, timeoutMs = 30_000).output)
+        if (list.isEmpty()) log.warn("The phone's ps gave no process list RootForge could read.")
+        else log.info("${list.size} processes running.")
+        list
+    }
+
     /** Battery and storage of the connected phone, read-only. */
     suspend fun adbHealth(): Result<ai.rootforge.os.health.HealthReport> = operation("Phone health") {
         log.command("adb shell dumpsys battery; df -k /data /sdcard")
