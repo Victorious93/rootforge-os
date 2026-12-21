@@ -7,6 +7,12 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Multi-phone check-up report (2026-12-20)
+- New **Multi-phone check-up** screen in the menu of the phone app and the PC app. **Check all phones** reads every connected phone at once (USB, Wireless debugging, recovery, fastboot, phones seen but not allowed or offline, and Qualcomm 9008), and in the phone app also **this phone** when ticked. It shows a summary (phones checked, running Android, fastboot, recovery, not reachable, rooted, unlockable in 2026, need attention, ready) and one card per phone: mode, maker, model, codename, Android version, battery and storage, 2026 unlock answer, root status, and Play Integrity estimate (labelled as an estimate).
+- **Export Markdown**, **Export CSV**, **Copy Markdown** and **Copy CSV**. Reports are saved in the library folder. Serial numbers show only the last four characters, text that looks like a password or token is hidden, and CSV cells that start with `=` `+` `-` or `@` are saved as text so a spreadsheet does not run them as formulas.
+- Strictly read-only: it only lists phones and reads `getprop`, `pm list packages`, `dumpsys battery`, `df`, `getenforce` and `fastboot getvar all`. A phone that fails one read is marked, and the rest of the batch still finishes. The connected phone stays connected.
+- `:core` `MultiPhoneCheckup` (+11 tests). `:desktop` `HostControllerMultiPhoneCheckupTest` (+3 tests). Not run on a phone or a desktop window.
+
 ### One-Tap Root refuses a backup for the wrong startup partition (2026-12-20)
 - One-Tap Root now refuses to flash when the saved original image is for a different partition than the one about to be written (for example an `init_boot` backup while APatch would write `boot`). It also refuses a stock or patched file whose boot-image header does not match that partition: `boot` must contain a kernel, `init_boot` must not. One-Tap Undo uses the same image check. Without this, switching from Magisk or KernelSU to APatch on a Pixel 7 or newer could write `boot` with only an `init_boot` backup, and Undo would restore the wrong partition.
 - `:core` `partitionImageMismatch` (+2 tests). `:core:test` 685/0 (2 skipped). `:desktop:test` 16/0. Not run on a phone or a desktop window.

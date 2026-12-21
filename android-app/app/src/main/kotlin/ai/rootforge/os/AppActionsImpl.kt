@@ -351,6 +351,14 @@ class AppActionsImpl(
         scope.launch { (if (thisPhone) controller.localIntegrityCheckup() else controller.adbIntegrityCheckup()).onSuccess { then(it) } }
     }
     override val canCheckThisPhone: Boolean get() = true
+    override fun multiPhoneCheckup(includeThisPhone: Boolean, then: (ai.rootforge.os.checkup.MultiPhoneReport) -> Unit) {
+        scope.launch { controller.multiPhoneCheckup(includeThisPhone).onSuccess { then(it) } }
+    }
+
+    override fun saveCheckupReport(report: ai.rootforge.os.checkup.MultiPhoneReport, csv: Boolean, then: (LibraryFile) -> Unit) {
+        scope.launch { controller.saveCheckupReport(report, csv).onSuccess { then(it) } }
+    }
+
     override fun adbScreenshot() { scope.launch { controller.adbScreenshot() } }
     override fun fastbootPartitionInfo() { scope.launch { controller.fastbootPartitionInfo() } }
     override fun inspectLibraryFile(file: LibraryFile): FileInspection = controller.inspectLibraryFile(file)

@@ -239,6 +239,12 @@ interface AppActions {
     /** Read-only Play Integrity check-up. [thisPhone] reads this phone itself (phone app only); otherwise the connected phone. */
     fun integrityCheckup(thisPhone: Boolean, then: (ai.rootforge.os.integrity.IntegrityCheckup) -> Unit) = Unit
 
+    /** Multi-phone check-up: reads every connected phone (and this phone when asked). Read-only. */
+    fun multiPhoneCheckup(includeThisPhone: Boolean, then: (ai.rootforge.os.checkup.MultiPhoneReport) -> Unit) = Unit
+
+    /** Saves a multi-phone check-up as Markdown or CSV in the library folder. Writes only that file. */
+    fun saveCheckupReport(report: ai.rootforge.os.checkup.MultiPhoneReport, csv: Boolean, then: (LibraryFile) -> Unit) = Unit
+
     /** True in the phone app, where "Check this phone" can read the phone RootForge runs on. */
     val canCheckThisPhone: Boolean get() = false
     fun adbScreenshot()
