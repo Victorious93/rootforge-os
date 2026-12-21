@@ -373,6 +373,12 @@ class AppActionsImpl(
     override fun adbListPackages(thirdPartyOnly: Boolean) { scope.launch { controller.adbListPackages(thirdPartyOnly) } }
     override fun adbScreenInfo() { scope.launch { controller.adbScreenInfo() } }
     override fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit) { scope.launch { controller.adbHealth().onSuccess { then(it) } } }
+    override fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit) {
+        scope.launch { controller.adbAppDetails(packageName).onSuccess { then(it) } }
+    }
+    override fun adbAppAction(action: ai.rootforge.os.apps.AppAction, then: (Boolean) -> Unit) {
+        scope.launch { controller.adbAppAction(action).onSuccess { then(it) } }
+    }
     override fun integrityCheckup(thisPhone: Boolean, then: (ai.rootforge.os.integrity.IntegrityCheckup) -> Unit) {
         scope.launch { (if (thisPhone) controller.localIntegrityCheckup() else controller.adbIntegrityCheckup()).onSuccess { then(it) } }
     }
