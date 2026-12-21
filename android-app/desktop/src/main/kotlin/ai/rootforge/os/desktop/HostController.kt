@@ -898,6 +898,109 @@ class HostController(
             oneTapRootEngine().undoOneTap(probe, backup)
         }
 
+
+    // ----- Multi-phone check-up ----------------------------------------------------------------------------
+
+    /**
+     * Read-only check-up of every phone the computer sees (USB, Wireless debugging, fastboot, 9008).
+     * Only lists devices and reads: getprop, pm list packages, dumpsys battery, df, getenforce, fastboot getvar all.
+     * The connected phone stays connected; every command names its own phone with -s.
+     */
+    suspend fun multiPhoneCheckup(): Result<ai.rootforge.os.checkup.MultiPhoneReport> =
+        checkupOperation("Multi-phone check-up") {
+            scan()
+            val states = tools.adb?.let { runCatching { runner.run(it, listOf("devices", "-l"), 15_000).output }.getOrNull() }
+                .orEmpty().let { ai.rootforge.os.checkup.MultiPhoneCheckup.adbStates(it) }
+            val probes = targetState.value.map { target -> checkupProbe(target, states) }
+            val report = ai.rootforge.os.checkup.MultiPhoneCheckup.build(probes, checkupNow())
+            log.command("multi-phone check-up (read-only)")
+            report.summary.lines().forEach { log.out(it) }
+            report.phones.forEach { p -> log.out("Phone " + p.number + ": " + p.name + " · " + p.mode.label + " · " + p.rootLine) }
+            report
+        }
+
+    private fun checkupProbe(
+        target: AttachedTarget,
+        states: Map<String, String>,
+    ): ai.rootforge.os.checkup.CheckupProbe {
+        val serial = target.serial ?: target.deviceName
+        val mode = ai.rootforge.os.checkup.MultiPhoneCheckup.modeFromHostAdbState(states[serial], target)
+        val problems = mutableListOf<String>()
+        var identity = identityState.value[target.rosterKey()]
+        var health: String? = null
+        var integrity: String? = null
+        fun read(args: List<String>): String? = runCatching { adb(args, 30_000, serial) }.getOrNull()?.takeIf { it.ok }?.output
+        when {
+            mode == ai.rootforge.os.checkup.CheckupMode.FASTBOOT -> {
+                if (identity == null || identity.mode != TargetMode.FASTBOOT) {
+                    identity = runCatching {
+                        DeviceIdentityParser.fromFastboot(getvarAll(serial), target)
+                    }.getOrElse { problems += "The bootloader did not answer."; identity }
+                }
+            }
+            mode.runsAndroid || mode == ai.rootforge.os.checkup.CheckupMode.RECOVERY || mode == ai.rootforge.os.checkup.CheckupMode.SIDELOAD -> {
+                if (identity == null || DeviceRoster.isAccessStub(identity)) {
+                    identity = read(listOf("shell", "getprop"))?.let { dump ->
+                        val pkgs = read(listOf("shell", "pm", "list", "packages")).orEmpty()
+                        DeviceIdentityParser.fromAdb(DeviceIdentityParser.parseGetpropDump(dump), pkgs, target)
+                    } ?: identity
+                }
+                if (mode.runsAndroid) {
+                    health = read(listOf("shell", ai.rootforge.os.health.PhoneHealth.COMMAND))
+                    if (health == null) problems += "Battery and storage could not be read."
+                    integrity = read(listOf("shell", ai.rootforge.os.integrity.PlayIntegrityCheckup.COMMAND))
+                    if (integrity == null) problems += "Play Integrity signs could not be read."
+                } else {
+                    problems += "Battery, storage and Play Integrity signs can only be read while Android is running."
+                }
+            }
+            mode == ai.rootforge.os.checkup.CheckupMode.UNAUTHORIZED -> problems += "Unlock this phone and tap Allow USB debugging, then check again."
+            mode == ai.rootforge.os.checkup.CheckupMode.OFFLINE -> problems += "The phone is offline. Unplug it and plug it in again."
+            mode == ai.rootforge.os.checkup.CheckupMode.NO_PERMISSION -> problems += "This computer is not allowed to talk to the phone over USB (Linux USB permission)."
+            mode == ai.rootforge.os.checkup.CheckupMode.EDL -> problems += "In emergency download mode the phone cannot answer questions about battery, root or integrity."
+            else -> Unit
+        }
+        return ai.rootforge.os.checkup.CheckupProbe(target, mode, identity, health, integrity, problems)
+    }
+
+    /**
+     * Like [operationOn], but without pinning adb to one serial: the check-up names each phone
+     * itself with an explicit -s, and nothing here writes to a phone.
+     */
+    private suspend fun <T> checkupOperation(label: String, block: suspend () -> T): Result<T> = try {
+        serialLock.withLock(null, label) {
+            busyState.value = label
+            try {
+                Result.success(withContext(Dispatchers.IO) { block() })
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.error("$label failed: ${e.message ?: e.javaClass.simpleName}")
+                Result.failure(e)
+            }
+        }
+    } finally {
+        refreshBusy()
+    }
+
+    private fun checkupNow(): String =
+        java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+
+    /** Saves a finished report as Markdown (csv = false) or CSV (csv = true) in the library folder. */
+    suspend fun saveCheckupReport(report: ai.rootforge.os.checkup.MultiPhoneReport, csv: Boolean): Result<LibraryFile> =
+        checkupOperation("Save check-up report") {
+            val serials = knownSerials()
+            val text = if (csv) ai.rootforge.os.checkup.MultiPhoneCheckup.toCsv(report, serials)
+            else ai.rootforge.os.checkup.MultiPhoneCheckup.toMarkdown(report, serials)
+            val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+            val name = ai.rootforge.os.checkup.MultiPhoneCheckup.fileName(stamp, if (csv) "csv" else "md")
+            val dest = library.fileFor(name)
+            dest.writeText(text)
+            library.refresh()
+            log.info("Saved the multi-phone check-up to the library as " + name + ".")
+            LibraryFile(name, dest)
+        }
+
     // ----- Bootloop rescue ---------------------------------------------------------------------------------
 
     suspend fun rescueCheck(): Result<Pair<ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>>> =
