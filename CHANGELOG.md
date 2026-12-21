@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Phone properties (2026-12-21)
+- ADB screen, phone app and desktop: **Phone properties** reads `getprop`, groups the properties (build and model, boot and bootloader, security, radio and network, other) and searches them by key or value. Serial, IMEI, MEID and ICCID values are masked to their last four characters; the full list is not written to the log.
+- `:core` `PhoneProperties` (+3 tests). Not run on a phone or a desktop window.
+
 ### Running processes (2026-12-21)
 - ADB screen, phone app and desktop: **Running processes** lists the 30 processes using the most memory (and CPU where `ps` reports it). An app's process has a **Stop** button (force stop); system processes have none.
 - `:core` `ProcessList` reads toybox `ps -o`, plain `ps -A` and the Android 7 `ps` layout from their header line, and skips kernel threads and its own `ps`/`sh` (+3 tests). Not run on a phone or a desktop window.

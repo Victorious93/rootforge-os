@@ -11,6 +11,8 @@ matrix: `docs/PLATFORM_SUPPORT.md`. Security: `docs/SECURITY_MODEL.md`. Plan:
 
 ## PROJECT STATE
 
+> **Update 2026-12-21 (phone properties):** branch `record-goldens/phone-properties`, on `main` `51ff475` (#144). ADB screen **Phone properties** (phone app + desktop): `getprop`, grouped and searchable, serial/IMEI/MEID/ICCID masked. `:core` `props/PhoneProperties.kt` (+3 tests). `:core:test` **727/0** (2 skipped), `bash tests/run-tests.sh` 1113/0, `bash tests/lint.sh` clean. `:app` / `:desktop` compile in CI only. **Not run on a phone or a desktop window.**
+
 > **Update 2026-12-21 (running processes):** branch `record-goldens/processes`, on `main` `adf1fb2` (#143). ADB screen **Running processes** (phone app + desktop): top 30 by memory from `ps`, Stop (force stop) on app processes. `:core` `processes/ProcessList.kt` (+3 tests). `:core:test` **724/0** (2 skipped), `bash tests/run-tests.sh` 1113/0, `bash tests/lint.sh` clean. `:app` / `:desktop` compile in CI only. **Not run on a phone or a desktop window.**
 
 > **Update 2026-12-21 (app manager):** branch `record-goldens/app-manager`, on `main` `4e7742f` (#142). ADB screen **App manager** (phone app + desktop): details from `dumpsys package` (user 0, first package block), Open, Force stop, Grant/Revoke a runtime permission (confirm), Clear data (typed `CLEAR DATA`). `:core` `apps/AppManager.kt` (+7 tests). `:core:test` **721/0** (2 skipped). `bash tests/run-tests.sh` passes, `bash tests/lint.sh` clean. `:app` / `:desktop` compile in CI only (Google Maven blocked here). **Not run on a phone or a desktop window.**

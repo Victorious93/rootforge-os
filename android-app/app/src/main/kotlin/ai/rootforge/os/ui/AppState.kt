@@ -260,6 +260,7 @@ interface AppActions {
     fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit)
     fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit)
     fun adbProcesses(then: (List<ai.rootforge.os.processes.RunningProcess>) -> Unit)
+    fun adbProperties(then: (List<ai.rootforge.os.props.PhoneProperty>) -> Unit)
     fun adbAppAction(action: ai.rootforge.os.apps.AppAction, then: (Boolean) -> Unit)
 
     /** Read-only Play Integrity check-up. [thisPhone] reads this phone itself (phone app only); otherwise the connected phone. */
@@ -399,6 +400,7 @@ object NoopActions : AppActions {
     override fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit) = Unit
     override fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit) = Unit
     override fun adbProcesses(then: (List<ai.rootforge.os.processes.RunningProcess>) -> Unit) = Unit
+    override fun adbProperties(then: (List<ai.rootforge.os.props.PhoneProperty>) -> Unit) = Unit
     override fun adbAppAction(action: ai.rootforge.os.apps.AppAction, then: (Boolean) -> Unit) = Unit
     override fun adbScreenshot() = Unit
     override fun mirrorScreen() = Unit
