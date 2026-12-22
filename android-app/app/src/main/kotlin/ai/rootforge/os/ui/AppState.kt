@@ -51,10 +51,16 @@ data class AppUiState(
     val terminalHandoff: Boolean = false,
     /** Shows the Wireless debugging card: the desktop uses the host's adb, the phone app its own TLS client. */
     val wirelessAdb: Boolean = false,
+    /** Wireless debugging services found by the last Find phones scan. */
+    val wirelessFound: List<ai.rootforge.os.adbwifi.WirelessService> = emptyList(),
+    /** True while a Find phones scan runs. */
+    val wirelessScanning: Boolean = false,
     /** True on the desktop client, which can run the owner's mtkclient for MediaTek phones. */
     val mtkClient: Boolean = false,
     /** True on the desktop client, which can start scrcpy for live mirroring. */
     val screenMirror: Boolean = false,
+    /** True on the desktop client, which can set up adb forward / reverse through the host's adb. */
+    val portForward: Boolean = false,
     /**
      * VictorSuite Desktop mode. Null on the desktop client (hidden). On Android this is
      * always set, including the "not installed" hint, so a missing companion never crashes.
@@ -69,6 +75,12 @@ data class AppUiState(
     val hostCaption: String = "this phone",
     val transportCaption: String = "Android USB Host API, pure Kotlin ADB, fastboot, Sahara",
     val emptyTargetsHint: String? = null,
+    /** Desktop only: what the last host scan saw, for the "Why isn't my phone showing up?" helper. Null in the phone app. */
+    val desktopScan: ai.rootforge.os.troubleshoot.DesktopScanFacts? = null,
+    /** True on the desktop client running on Windows (driver step of the phone-not-found helper). */
+    val hostWindows: Boolean = false,
+    /** True on the desktop client running on macOS. */
+    val hostMac: Boolean = false,
     /** Null on desktop: Shizuku is Android-only. */
     val shizuku: ShizukuState? = null,
     val shizukuBusy: Boolean = false,
@@ -117,6 +129,10 @@ interface AppActions {
     fun adbInstall(file: LibraryFile)
     fun adbPush(file: LibraryFile, remotePath: String)
     fun adbPull(remotePath: String, saveAs: String)
+    /** Lists one directory on the target for the file browser. [then] gets the entries. */
+    fun adbListDir(path: String, then: (List<ai.rootforge.os.files.RemoteEntry>) -> Unit)
+    /** Copies an installed app's APK files (base and splits) from the target into the library. */
+    fun adbBackupApk(packageName: String)
     fun adbSideload(file: LibraryFile)
     fun startLogcat(filter: String)
     fun stopLogcat()
@@ -141,6 +157,55 @@ interface AppActions {
     fun launchManager(manager: RootManager)
     fun fetchPatched(manager: RootManager, then: (LibraryFile) -> Unit)
 
+    fun oneTapRootProbe(then: (ai.rootforge.os.root.RootDeviceProbe, ai.rootforge.os.root.RootRecommendation, ai.rootforge.os.root.RootBackupRecord?) -> Unit)
+    fun oneTapRootReadStock(probe: ai.rootforge.os.root.RootDeviceProbe, partition: String, then: (LibraryFile) -> Unit)
+    fun oneTapRootBackupAndStage(probe: ai.rootforge.os.root.RootDeviceProbe, stockImage: LibraryFile, manager: RootManager, partition: String, then: (ai.rootforge.os.root.RootBackupRecord) -> Unit)
+    fun oneTapRootPullPatched(probe: ai.rootforge.os.root.RootDeviceProbe, manager: RootManager, backup: ai.rootforge.os.root.RootBackupRecord, then: (LibraryFile, ai.rootforge.os.root.RootBackupRecord) -> Unit)
+    fun oneTapRootBootOnce(probe: ai.rootforge.os.root.RootDeviceProbe, patchedImage: LibraryFile, partition: String)
+    fun oneTapRootFlash(probe: ai.rootforge.os.root.RootDeviceProbe, backup: ai.rootforge.os.root.RootBackupRecord, patchedImage: LibraryFile, partition: String, manager: RootManager)
+    fun oneTapRootVerify(manager: RootManager, then: (ai.rootforge.os.root.RootVerifyResult) -> Unit)
+    fun oneTapRootUndo(probe: ai.rootforge.os.root.RootDeviceProbe?, backup: ai.rootforge.os.root.RootBackupRecord)
+    fun rescueCheck(then: (ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>) -> Unit)
+    fun rescueFixModules(fix: ai.rootforge.os.rescue.ModuleFix)
+    fun rescueRestore(fileName: String)
+    fun rescueSwitchSlot()
+
+    /** Factory image flash: reads the phone in fastboot (read-only). */
+    fun factoryCheckPhone(then: (ai.rootforge.os.factory.FactoryPhoneCheck) -> Unit) = Unit
+
+    /** Factory image flash: checks the factory zip against Google's SHA-256, unpacks it safely, writes safety files. Library only. */
+    fun factoryPrepare(zip: LibraryFile, sha256: String, expectedCodename: String?, then: (ai.rootforge.os.factory.FactoryPrepareResult) -> Unit) = Unit
+
+    /** Factory image flash: the numbered plan preview. Read-only. */
+    fun factoryPlan(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        phone: ai.rootforge.os.factory.FactoryPhoneCheck?,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+    ): ai.rootforge.os.factory.FactoryFlashPlan? = null
+
+    /** Factory image flash: runs the plan after the typed confirmation. Writes to the phone. */
+    fun factoryFlash(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+        then: (ai.rootforge.os.factory.FactoryFlashOutcome) -> Unit,
+    ) = Unit
+
+    /** True on the PC app, which uses Google's fastboot tool for the update step. */
+    val factoryUsesHostFastboot: Boolean get() = false
+
+    /** Pixel helper: checks an imported factory image zip against the SHA-256 copied from Google's page. Runs off the phone. */
+    fun pixelVerifyFactoryZip(zip: LibraryFile, sha256: String, then: (ai.rootforge.os.core.DigestCheck) -> Unit) = Unit
+
+    /** Pixel helper: checks the factory image zip, then takes boot.img or init_boot.img out for One-Tap Root. Writes only to the library. */
+    fun pixelExtractStock(
+        zip: LibraryFile,
+        sha256: String,
+        partition: String,
+        expectedCodename: String?,
+        expectedBuildId: String?,
+        then: (ai.rootforge.os.root.PixelExtractResult) -> Unit,
+    ) = Unit
+
     fun buildModule(spec: ModuleSpec, then: (BuiltModule) -> Unit)
     fun installModule(file: LibraryFile, manager: RootManager)
     /** Package scan only (no su). Android APK; no-op on desktop. */
@@ -156,7 +221,7 @@ interface AppActions {
     fun probeCustomRecovery(then: (List<RecoveryProbe>) -> Unit)
     /** Official TWRP + PitchBlack listings for these codenames. Network, only on tap. [project] limits the lookup. */
     fun lookupOfficialRecoveries(codenames: List<String>, project: RecoveryProject? = null, then: (List<RecoveryOffer>) -> Unit)
-    fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile) -> Unit)
+    fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile, RecoveryOffer) -> Unit)
     fun installCustomRecovery(probe: RecoveryProbe, file: LibraryFile, dryRun: Boolean, publishedMd5: String?, publishedSha256: String?)
     fun rebootCustomRecovery(probe: RecoveryProbe)
 
@@ -167,8 +232,16 @@ interface AppActions {
 
     /** Connects to a paired phone's Wireless debugging address (`host:port`). */
     fun wirelessConnect(address: String)
+
+    /** Looks for Wireless debugging phones on the local network (mDNS). Fills [AppUiState.wirelessFound]. */
+    fun wirelessScan()
     /** Desktop: `mtk printgpt` (read-only). [then] gets the partition names. Android: logs that it is desktop-only. */
     fun mtkPrintGpt(then: (List<String>) -> Unit)
+
+    /** Desktop: `adb forward` (or `adb reverse`) for the connected target. [then] gets the rules now in place. */
+    fun portForwardAdd(reverse: Boolean, local: String, remote: String, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit)
+    fun portForwardList(then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit)
+    fun portForwardRemove(rule: ai.rootforge.os.forward.ForwardRule, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit)
 
     /** Desktop: `mtk r <partition>` into the library (read-only on the phone). */
     fun mtkBackupPartition(partition: String)
@@ -183,6 +256,24 @@ interface AppActions {
     /** Runs a checked debloat plan (dry run, or live after the typed phrase). [then] runs when it finishes. */
     fun debloatApply(plan: DebloatPlan.Ready, dryRun: Boolean, then: () -> Unit)
     fun adbScreenInfo()
+    /** Reads the connected phone's battery and storage. */
+    fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit)
+    fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit)
+    fun adbProcesses(then: (List<ai.rootforge.os.processes.RunningProcess>) -> Unit)
+    fun adbProperties(then: (List<ai.rootforge.os.props.PhoneProperty>) -> Unit)
+    fun adbAppAction(action: ai.rootforge.os.apps.AppAction, then: (Boolean) -> Unit)
+
+    /** Read-only Play Integrity check-up. [thisPhone] reads this phone itself (phone app only); otherwise the connected phone. */
+    fun integrityCheckup(thisPhone: Boolean, then: (ai.rootforge.os.integrity.IntegrityCheckup) -> Unit) = Unit
+
+    /** Multi-phone check-up: reads every connected phone (and this phone when asked). Read-only. */
+    fun multiPhoneCheckup(includeThisPhone: Boolean, then: (ai.rootforge.os.checkup.MultiPhoneReport) -> Unit) = Unit
+
+    /** Saves a multi-phone check-up as Markdown or CSV in the library folder. Writes only that file. */
+    fun saveCheckupReport(report: ai.rootforge.os.checkup.MultiPhoneReport, csv: Boolean, then: (LibraryFile) -> Unit) = Unit
+
+    /** True in the phone app, where "Check this phone" can read the phone RootForge runs on. */
+    val canCheckThisPhone: Boolean get() = false
     fun adbScreenshot()
 
     /** Desktop: opens a live scrcpy window for the connected target. Android: logs that it is desktop-only. */
@@ -245,6 +336,8 @@ object NoopActions : AppActions {
     override fun adbInstall(file: LibraryFile) = Unit
     override fun adbPush(file: LibraryFile, remotePath: String) = Unit
     override fun adbPull(remotePath: String, saveAs: String) = Unit
+    override fun adbListDir(path: String, then: (List<ai.rootforge.os.files.RemoteEntry>) -> Unit) = Unit
+    override fun adbBackupApk(packageName: String) = Unit
     override fun adbSideload(file: LibraryFile) = Unit
     override fun startLogcat(filter: String) = Unit
     override fun stopLogcat() = Unit
@@ -265,6 +358,19 @@ object NoopActions : AppActions {
     override fun stageBoot(file: LibraryFile) = Unit
     override fun launchManager(manager: RootManager) = Unit
     override fun fetchPatched(manager: RootManager, then: (LibraryFile) -> Unit) = Unit
+    override fun oneTapRootProbe(then: (ai.rootforge.os.root.RootDeviceProbe, ai.rootforge.os.root.RootRecommendation, ai.rootforge.os.root.RootBackupRecord?) -> Unit) = Unit
+    override fun oneTapRootReadStock(probe: ai.rootforge.os.root.RootDeviceProbe, partition: String, then: (LibraryFile) -> Unit) = Unit
+    override fun oneTapRootBackupAndStage(probe: ai.rootforge.os.root.RootDeviceProbe, stockImage: LibraryFile, manager: RootManager, partition: String, then: (ai.rootforge.os.root.RootBackupRecord) -> Unit) = Unit
+    override fun oneTapRootPullPatched(probe: ai.rootforge.os.root.RootDeviceProbe, manager: RootManager, backup: ai.rootforge.os.root.RootBackupRecord, then: (LibraryFile, ai.rootforge.os.root.RootBackupRecord) -> Unit) = Unit
+    override fun oneTapRootBootOnce(probe: ai.rootforge.os.root.RootDeviceProbe, patchedImage: LibraryFile, partition: String) = Unit
+    override fun oneTapRootFlash(probe: ai.rootforge.os.root.RootDeviceProbe, backup: ai.rootforge.os.root.RootBackupRecord, patchedImage: LibraryFile, partition: String, manager: RootManager) = Unit
+    override fun oneTapRootVerify(manager: RootManager, then: (ai.rootforge.os.root.RootVerifyResult) -> Unit) = Unit
+    override fun oneTapRootUndo(probe: ai.rootforge.os.root.RootDeviceProbe?, backup: ai.rootforge.os.root.RootBackupRecord) = Unit
+
+    override fun rescueCheck(then: (ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>) -> Unit) = Unit
+    override fun rescueFixModules(fix: ai.rootforge.os.rescue.ModuleFix) = Unit
+    override fun rescueRestore(fileName: String) = Unit
+    override fun rescueSwitchSlot() = Unit
     override fun buildModule(spec: ModuleSpec, then: (BuiltModule) -> Unit) = Unit
     override fun installModule(file: LibraryFile, manager: RootManager) = Unit
     override fun refreshLocalRoot() = Unit
@@ -273,13 +379,17 @@ object NoopActions : AppActions {
     override fun rebootThisPhone() = Unit
     override fun probeCustomRecovery(then: (List<RecoveryProbe>) -> Unit) = Unit
     override fun lookupOfficialRecoveries(codenames: List<String>, project: RecoveryProject?, then: (List<RecoveryOffer>) -> Unit) = Unit
-    override fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile) -> Unit) = Unit
+    override fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile, RecoveryOffer) -> Unit) = Unit
     override fun installCustomRecovery(probe: RecoveryProbe, file: LibraryFile, dryRun: Boolean, publishedMd5: String?, publishedSha256: String?) = Unit
     override fun rebootCustomRecovery(probe: RecoveryProbe) = Unit
     override fun answerApproval(id: Long, approve: Boolean, typed: String) = Unit
     override fun wirelessPair(address: String, code: String) = Unit
+    override fun wirelessScan() = Unit
     override fun wirelessConnect(address: String) = Unit
     override fun mtkPrintGpt(then: (List<String>) -> Unit) = Unit
+    override fun portForwardAdd(reverse: Boolean, local: String, remote: String, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) = Unit
+    override fun portForwardList(then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) = Unit
+    override fun portForwardRemove(rule: ai.rootforge.os.forward.ForwardRule, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) = Unit
     override fun mtkBackupPartition(partition: String) = Unit
     override fun scanUsb() = Unit
     override fun adbDeviceCheck() = Unit
@@ -287,6 +397,11 @@ object NoopActions : AppActions {
     override fun debloatScan(then: (DebloatScan) -> Unit) = Unit
     override fun debloatApply(plan: DebloatPlan.Ready, dryRun: Boolean, then: () -> Unit) = Unit
     override fun adbScreenInfo() = Unit
+    override fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit) = Unit
+    override fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit) = Unit
+    override fun adbProcesses(then: (List<ai.rootforge.os.processes.RunningProcess>) -> Unit) = Unit
+    override fun adbProperties(then: (List<ai.rootforge.os.props.PhoneProperty>) -> Unit) = Unit
+    override fun adbAppAction(action: ai.rootforge.os.apps.AppAction, then: (Boolean) -> Unit) = Unit
     override fun adbScreenshot() = Unit
     override fun mirrorScreen() = Unit
     override fun adbScreenRecord(seconds: Int) = Unit

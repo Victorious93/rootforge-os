@@ -472,4 +472,86 @@ class RecoveryCatalogTest {
         assertNull(name("https://sourceforge.net/download"))
         assertNull(name("not a url"))
     }
+
+    private fun twrpOffer(md5: String? = null, sha256: String? = null) = RecoveryOffer(
+        project = RecoveryProject.TWRP,
+        title = "TWRP for enchilada",
+        codename = "enchilada",
+        filename = "twrp-3.7.0_9-0-enchilada.img",
+        payload = RecoveryPayload.IMAGE,
+        downloadUrl = "https://dl.twrp.me/enchilada/twrp-3.7.0_9-0-enchilada.img",
+        pageUrl = "https://dl.twrp.me/enchilada/twrp-3.7.0_9-0-enchilada.img.html",
+        referer = "https://dl.twrp.me/enchilada/twrp-3.7.0_9-0-enchilada.img.html",
+        md5 = md5,
+        sha256 = sha256,
+    )
+
+    @Test
+    fun twrpPublishedChecksumsAreFetchedWithTheFilePageAsReferer() {
+        val md5 = "0123456789abcdef0123456789abcdef"
+        val sha = "a".repeat(64)
+        val seen = mutableListOf<Pair<String, String?>>()
+        val client = RecoveryCatalogClient { url, referer ->
+            seen += url to referer
+            when {
+                url.endsWith(".img.md5") -> "$md5  twrp-3.7.0_9-0-enchilada.img\n"
+                url.endsWith(".img.sha256") -> "${sha.uppercase()} *twrp-3.7.0_9-0-enchilada.img"
+                else -> throw IOException("unexpected $url")
+            }
+        }
+        val out = client.withPublishedChecksums(twrpOffer())
+        assertEquals(md5, out.md5)
+        assertEquals(sha, out.sha256)
+        assertEquals(
+            listOf(
+                "https://dl.twrp.me/enchilada/twrp-3.7.0_9-0-enchilada.img.md5",
+                "https://dl.twrp.me/enchilada/twrp-3.7.0_9-0-enchilada.img.sha256",
+            ),
+            seen.map { it.first },
+        )
+        assertTrue(seen.all { it.second == "https://dl.twrp.me/enchilada/twrp-3.7.0_9-0-enchilada.img.html" })
+    }
+
+    @Test
+    fun twrpChecksumThatIsMissingOrNotAChecksumFileIsLeftOut() {
+        val client = RecoveryCatalogClient { url, _ ->
+            when {
+                // The host's answer to a request it does not like: the file's HTML page, which holds hex-looking text.
+                url.endsWith(".md5") -> "<html><body>0123456789abcdef0123456789abcdef</body></html>"
+                else -> throw IOException("404")
+            }
+        }
+        val out = client.withPublishedChecksums(twrpOffer())
+        assertNull(out.md5)
+        assertNull(out.sha256)
+    }
+
+    @Test
+    fun knownChecksumsAndPitchBlackOffersAreNotRefetched() {
+        var calls = 0
+        val client = RecoveryCatalogClient { _, _ -> calls++; throw IOException("no") }
+        val known = twrpOffer(md5 = "1".repeat(32), sha256 = "2".repeat(64))
+        assertEquals(known, client.withPublishedChecksums(known))
+        val pbrp = twrpOffer().copy(project = RecoveryProject.PITCHBLACK, downloadUrl = "https://pitchblack.tech/a.zip")
+        assertEquals(pbrp, client.withPublishedChecksums(pbrp))
+        assertEquals(0, calls)
+    }
+
+    @Test
+    fun publishedDigestHoldsTheFileToItsOwnFormat() {
+        val f = "twrp.img"
+        val md5 = "d41d8cd98f00b204e9800998ecf8427e"
+        val digest = { text: String -> RecoveryChecksum.publishedDigest(text, f, 32) }
+        assertEquals(md5, digest(md5))
+        assertEquals(md5, digest("$md5  twrp.img\n"))
+        assertEquals(md5, digest("$md5 *./twrp.img"))
+        assertEquals(md5, digest("MD5 (twrp.img) = ${md5.uppercase()}"))
+        assertNull(digest("$md5  other.img"))
+        assertNull(digest("$md5  twrp.img\n$md5  other.img"))
+        assertNull(digest("a".repeat(64)))
+        assertNull(digest("<p>$md5</p>"))
+        assertNull(digest(""))
+        assertNull(digest("x".repeat(600) + md5))
+        assertEquals("b".repeat(64), RecoveryChecksum.publishedDigest("${"B".repeat(64)}  twrp.img", f, 64))
+    }
 }

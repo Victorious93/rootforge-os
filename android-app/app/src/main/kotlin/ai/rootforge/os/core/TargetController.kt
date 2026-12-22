@@ -494,6 +494,8 @@ class TargetController(
 
     suspend fun adbInstall(apk: LibraryFile): Result<String> = operation("Install ${apk.name}") {
         val conn = requireAdb()
+        val splitNames = ai.rootforge.os.apk.SplitInstall.splitsFor(apk.name, library.files.value.map { it.name })
+        if (splitNames.isNotEmpty()) return@operation installSplitApp(conn, apk, splitNames)
         val remote = "/data/local/tmp/rf-install-${System.currentTimeMillis()}.apk"
         log.command("adb push ${apk.name} $remote")
         apk.file.inputStream().use { conn.push(it, apk.size, remote) { d, t -> setProgress("Pushing ${apk.name}", d, t) } }
@@ -503,6 +505,44 @@ class TargetController(
         conn.shell("rm -f '$remote'")
         if (!r.output.contains("Success")) throw IOException("pm install did not report Success")
         r.output.trim()
+    }
+
+    /** A base APK plus its splits from the library, in one `pm install-create` session. */
+    private fun installSplitApp(conn: AdbConnection, base: LibraryFile, splitNames: List<String>): String {
+        val parts = listOf(base) + splitNames.map { LibraryFile(it, library.fileFor(it)) }
+        log.info("${base.name} has ${splitNames.size} split file${if (splitNames.size == 1) "" else "s"} in the library; installing all ${parts.size} together.")
+        val stamp = System.currentTimeMillis()
+        val remotes = parts.indices.map { "/data/local/tmp/rf-install-$stamp-$it.apk" }
+        try {
+            parts.forEachIndexed { i, f ->
+                log.command("adb push ${f.name} ${remotes[i]}")
+                f.file.inputStream().use { conn.push(it, f.size, remotes[i]) { d, t -> setProgress("Pushing ${f.name}", d, t) } }
+            }
+            clearProgress()
+            val create = ai.rootforge.os.apk.SplitInstall.createCommand(parts.sumOf { it.size })
+            log.command("adb shell $create")
+            val session = ai.rootforge.os.apk.SplitInstall.parseSession(conn.shell(create, timeoutMs = 60_000).output)
+                ?: throw IOException("pm install-create did not start a session")
+            return try {
+                parts.forEachIndexed { i, f ->
+                    val write = ai.rootforge.os.apk.SplitInstall.writeCommand(session, i, f.size, remotes[i])
+                    log.command("adb shell $write")
+                    val w = conn.shell(write, timeoutMs = 300_000)
+                    if (!w.output.contains("Success")) throw IOException("pm install-write failed for ${f.name}: ${w.output.trim().take(200)}")
+                }
+                val commit = ai.rootforge.os.apk.SplitInstall.commitCommand(session)
+                log.command("adb shell $commit")
+                val r = conn.shell(commit, timeoutMs = 300_000) { log.out(it) }
+                if (!r.output.contains("Success")) throw IOException("pm install-commit did not report Success")
+                r.output.trim()
+            } catch (e: Exception) {
+                runCatching { conn.shell(ai.rootforge.os.apk.SplitInstall.abandonCommand(session)) }
+                throw e
+            }
+        } finally {
+            clearProgress()
+            runCatching { conn.shell("rm -f " + remotes.joinToString(" ") { "'$it'" }) }
+        }
     }
 
     suspend fun adbPush(file: LibraryFile, remotePath: String): Result<Unit> = operation("Push ${file.name}") {
@@ -515,6 +555,28 @@ class TargetController(
 
     suspend fun adbPull(remotePath: String, saveAs: String): Result<LibraryFile> = operation("Pull $remotePath") {
         pullToLibrary(remotePath, saveAs)
+    }
+
+    /** Copies an installed app's APK files (base and splits) into the library. Read-only on the target. */
+    suspend fun adbBackupApk(packageName: String): Result<List<LibraryFile>> = operation("Back up $packageName") {
+        if (!ai.rootforge.os.apk.ApkBackup.isValidPackage(packageName)) throw IOException("Type a package name such as com.example.app.")
+        val cmd = ai.rootforge.os.apk.ApkBackup.pmPathCommand(packageName)
+        log.command("adb shell $cmd")
+        val paths = ai.rootforge.os.apk.ApkBackup.parsePmPath(requireAdb().shell(cmd, timeoutMs = 30_000).output)
+        if (paths.isEmpty()) throw IOException("$packageName is not installed on the target (or pm path gave no APK).")
+        val saved = ai.rootforge.os.apk.ApkBackup.parts(packageName, paths).map { pullToLibrary(it.remotePath, it.saveAs) }
+        if (saved.size > 1) log.info("$packageName is a split app: keep all ${saved.size} files together to install it again.")
+        saved
+    }
+
+    /** Lists one directory on the target (`ls -la`), read-only. */
+    suspend fun adbListDir(path: String): Result<List<ai.rootforge.os.files.RemoteEntry>> = operation("List $path") {
+        val cmd = ai.rootforge.os.files.RemoteFiles.listCommand(path)
+        log.command("adb shell $cmd")
+        val r = requireAdb().shell(cmd, timeoutMs = 30_000)
+        val entries = ai.rootforge.os.files.RemoteFiles.parse(r.output)
+        if (entries.isEmpty() && r.exitCode != null && r.exitCode != 0) throw IOException(r.output.trim().ifBlank { "ls failed" }.take(300))
+        entries
     }
 
     suspend fun adbDeviceCheck(): Result<Unit> = operation("Device check") {
@@ -544,6 +606,78 @@ class TargetController(
                 r.output to r.exitCode
             }
         }
+
+    /** What `dumpsys package` says about one app on the target, read-only. Null when it is not installed. */
+    suspend fun adbAppDetails(packageName: String): Result<ai.rootforge.os.apps.AppDetails?> = operation("App details") {
+        val conn = requireAdb()
+        ai.rootforge.os.apps.AppManagerRunner(log, approvals).details(packageName) { cmd ->
+            val r = conn.shell(cmd, timeoutMs = 30_000)
+            r.output to r.exitCode
+        }
+    }
+
+    /** The ADB session is captured before any confirm dialog, so the action never follows a different phone. */
+    suspend fun adbAppAction(action: ai.rootforge.os.apps.AppAction): Result<Boolean> = operation("${action.verb} app") {
+        val conn = requireAdb()
+        ai.rootforge.os.apps.AppManagerRunner(log, approvals).act(action) { cmd ->
+            val r = conn.shell(cmd, timeoutMs = 30_000)
+            r.output to r.exitCode
+        }
+    }
+
+    /** The phone's system properties (`getprop`), read-only. Serial and IMEI values come back masked. */
+    suspend fun adbProperties(): Result<List<ai.rootforge.os.props.PhoneProperty>> = operation("Phone properties") {
+        log.command("adb shell getprop")
+        val props = ai.rootforge.os.props.PhoneProperties.parse(requireAdb().shell(ai.rootforge.os.props.PhoneProperties.COMMAND, timeoutMs = 30_000).output)
+        log.info("${props.size} properties read (serial and IMEI values masked).")
+        props
+    }
+
+    /** The target's running processes (`ps`), read-only. */
+    suspend fun adbProcesses(): Result<List<ai.rootforge.os.processes.RunningProcess>> = operation("Running processes") {
+        log.command("adb shell ${ai.rootforge.os.processes.ProcessList.COMMAND}")
+        val list = ai.rootforge.os.processes.ProcessList.parse(requireAdb().shell(ai.rootforge.os.processes.ProcessList.COMMAND, timeoutMs = 30_000).output)
+        if (list.isEmpty()) log.warn("The phone's ps gave no process list RootForge could read.")
+        else log.info("${list.size} processes running.")
+        list
+    }
+
+    /** Battery and storage of the connected phone, read-only. */
+    suspend fun adbHealth(): Result<ai.rootforge.os.health.HealthReport> = operation("Phone health") {
+        log.command("adb shell dumpsys battery; df -k /data /sdcard")
+        val report = ai.rootforge.os.health.PhoneHealth.parse(requireAdb().shell(ai.rootforge.os.health.PhoneHealth.COMMAND, timeoutMs = 30_000).output)
+        report.rows().forEach { (k, v) -> log.out("$k: $v") }
+        report.warnings().forEach { log.warn(it) }
+        report
+    }
+
+    /** Play Integrity check-up of the connected phone. Read-only: getprop, getenforce, pm list packages. */
+    suspend fun adbIntegrityCheckup(): Result<ai.rootforge.os.integrity.IntegrityCheckup> = operation("Play Integrity check-up") {
+        log.command("adb shell getprop; getenforce; pm list packages")
+        val report = ai.rootforge.os.integrity.PlayIntegrityCheckup.parse(
+            requireAdb().shell(ai.rootforge.os.integrity.PlayIntegrityCheckup.COMMAND, timeoutMs = 30_000).output,
+        )
+        logIntegrityCheckup(report)
+        report
+    }
+
+    /** Play Integrity check-up of this phone, read without ADB. Read-only. */
+    suspend fun localIntegrityCheckup(): Result<ai.rootforge.os.integrity.IntegrityCheckup> = operation("Play Integrity check-up (this phone)") {
+        log.command("getprop; getenforce; pm list packages")
+        val out = ai.rootforge.os.recovery.ProcessCapture.run(
+            listOf("sh", "-c", ai.rootforge.os.integrity.PlayIntegrityCheckup.COMMAND), 30_000,
+        ).output
+        val report = ai.rootforge.os.integrity.PlayIntegrityCheckup.parse(
+            ai.rootforge.os.integrity.PlayIntegrityCheckup.dropUntrustedPackageList(out),
+        )
+        logIntegrityCheckup(report)
+        report
+    }
+
+    private fun logIntegrityCheckup(report: ai.rootforge.os.integrity.IntegrityCheckup) {
+        report.logLines().forEach { log.out(it) }
+        log.info(ai.rootforge.os.integrity.PlayIntegrityCheckup.ESTIMATE_NOTE)
+    }
 
     suspend fun adbScreenInfo(): Result<Unit> = operation("Screen info") {
         val conn = requireAdb()
@@ -887,6 +1021,546 @@ class TargetController(
         return adbPull("${RootPaths.DOWNLOAD_DIR}/$remoteName", remoteName)
     }
 
+    suspend fun oneTapRootProbe(): Result<Triple<ai.rootforge.os.root.RootDeviceProbe, ai.rootforge.os.root.RootRecommendation, ai.rootforge.os.root.RootBackupRecord?>> =
+        operation("Check phone for One-Tap Root") { oneTapRootEngine().probe() }
+
+    suspend fun oneTapRootReadStock(probe: ai.rootforge.os.root.RootDeviceProbe, partition: String): Result<LibraryFile> =
+        operation("Read stock $partition image from phone") { oneTapRootEngine().readStockFromPhone(probe, partition) }
+
+    suspend fun oneTapRootBackupAndStage(
+        probe: ai.rootforge.os.root.RootDeviceProbe,
+        stockImage: LibraryFile,
+        manager: RootManager,
+        partition: String,
+    ): Result<ai.rootforge.os.root.RootBackupRecord> =
+        operation("Back up stock image and stage for ${manager.label}") {
+            oneTapRootEngine().backupAndStage(probe, stockImage, manager, partition)
+        }
+
+    suspend fun oneTapRootPullPatched(
+        probe: ai.rootforge.os.root.RootDeviceProbe,
+        manager: RootManager,
+        backup: ai.rootforge.os.root.RootBackupRecord,
+    ): Result<Pair<LibraryFile, ai.rootforge.os.root.RootBackupRecord>> =
+        operation("Pull and verify patched ${manager.label} image") {
+            oneTapRootEngine().pullAndVerifyPatched(probe, manager, backup)
+        }
+
+    suspend fun oneTapRootBootOnce(
+        probe: ai.rootforge.os.root.RootDeviceProbe,
+        patchedImage: LibraryFile,
+        partition: String,
+    ): Result<Unit> =
+        operation("Boot ${patchedImage.name} once to test") {
+            oneTapRootEngine().bootOnceToTest(probe, patchedImage, partition)
+        }
+
+    suspend fun oneTapRootFlash(
+        probe: ai.rootforge.os.root.RootDeviceProbe,
+        backup: ai.rootforge.os.root.RootBackupRecord,
+        patchedImage: LibraryFile,
+        partition: String,
+        manager: RootManager,
+    ): Result<Unit> =
+        operation("One-Tap Root (${manager.label} on $partition)") {
+            oneTapRootEngine().flashOneTap(probe, backup, patchedImage, partition, manager)
+        }
+
+    suspend fun oneTapRootVerify(manager: RootManager): Result<ai.rootforge.os.root.RootVerifyResult> =
+        operation("Verify ${manager.label} root") {
+            oneTapRootEngine().verifyRoot(manager)
+        }
+
+    suspend fun oneTapRootUndo(
+        probe: ai.rootforge.os.root.RootDeviceProbe?,
+        backup: ai.rootforge.os.root.RootBackupRecord,
+    ): Result<Unit> =
+        operation("One-Tap Undo (restore original ${backup.partition})") {
+            oneTapRootEngine().undoOneTap(probe, backup)
+        }
+
+
+    // ----- Multi-phone check-up ----------------------------------------------------------------------------
+
+    /**
+     * Read-only check-up of every phone this phone sees over USB, the phone connected over Wireless
+     * debugging, and optionally this phone itself. Reads only: getprop, pm list packages, dumpsys battery,
+     * df, getenforce, fastboot getvar all. Phones that are not the connected one are opened, read and closed
+     * again, like the read-only identify step; the connected phone stays connected.
+     */
+    suspend fun multiPhoneCheckup(includeThisPhone: Boolean): Result<ai.rootforge.os.checkup.MultiPhoneReport> =
+        operationOn(null, "Multi-phone check-up") {
+            usb.refresh()
+            val probes = mutableListOf<ai.rootforge.os.checkup.CheckupProbe>()
+            val all = usb.targets.value + wifiTargetState.value
+            for (target in all) {
+                probes += runCatching { androidCheckupProbe(target) }.getOrElse { e ->
+                    ai.rootforge.os.checkup.CheckupProbe(
+                        target,
+                        ai.rootforge.os.checkup.MultiPhoneCheckup.modeFromAndroid(target, null, target.isWifi, e.message ?: "failed"),
+                        identityState.value[target.rosterKey()],
+                        problems = listOf("This phone could not be read: " + (e.message ?: e.javaClass.simpleName)),
+                    )
+                }
+            }
+            if (includeThisPhone) probes += thisPhoneProbe()
+            val report = ai.rootforge.os.checkup.MultiPhoneCheckup.build(probes, checkupNow())
+            log.command("multi-phone check-up (read-only)")
+            report.summary.lines().forEach { log.out(it) }
+            report
+        }
+
+    private fun androidCheckupProbe(target: AttachedTarget): ai.rootforge.os.checkup.CheckupProbe {
+        val wifi = target.isWifi
+        val key = target.rosterKey()
+        val known = identityState.value[key]
+        if (!target.hasPermission && !wifi) {
+            return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.NO_PERMISSION, known, problems = listOf("Allow USB access for this phone on the Devices screen, then check again."))
+        }
+        if (target.mode == TargetMode.EDL) {
+            return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.EDL, known, problems = listOf("In emergency download mode the phone cannot answer questions about battery, root or integrity."))
+        }
+        if (target.mode == TargetMode.UNKNOWN) return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.UNKNOWN, known)
+        val active = activeTarget?.rosterKey() == key
+        if (wifi && !active) {
+            return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.OFFLINE, known, problems = listOf("Connect this phone over Wireless debugging first."))
+        }
+        var banner: String? = null
+        var identity = known
+        var health: String? = null
+        var integrity: String? = null
+        val problems = mutableListOf<String>()
+
+        fun readAdb(conn: AdbConnection) {
+            banner = conn.banner
+            val kind = banner?.substringBefore("::")?.trim()?.lowercase()
+            if (identity == null || DeviceRoster.isAccessStub(identity!!)) {
+                val pkgs = runCatching { conn.shell("pm list packages", timeoutMs = 15_000).output }.getOrDefault("")
+                identity = DeviceIdentityParser.fromAdb(conn.getprop(), pkgs, target)
+            }
+            if (kind == "recovery" || kind == "sideload") {
+                problems += "Battery, storage and Play Integrity signs can only be read while Android is running."
+                return
+            }
+            health = runCatching { conn.shell(ai.rootforge.os.health.PhoneHealth.COMMAND, timeoutMs = 30_000).output }.getOrNull()
+            if (health == null) problems += "Battery and storage could not be read."
+            integrity = runCatching { conn.shell(ai.rootforge.os.integrity.PlayIntegrityCheckup.COMMAND, timeoutMs = 30_000).output }.getOrNull()
+            if (integrity == null) problems += "Play Integrity signs could not be read."
+        }
+
+        if (target.mode == TargetMode.ADB) {
+            if (active) {
+                val conn = adb?.takeIf { it.connected }
+                    ?: return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.MultiPhoneCheckup.modeFromAndroid(target, null, wifi, "offline"), known, problems = listOf("The connected phone did not answer."))
+                readAdb(conn)
+            } else {
+                val transport = openTransport(target)
+                try {
+                    val conn = AdbConnection(transport, keyStore.loadOrCreate())
+                    try {
+                        conn.connect(promptTimeoutMs = 4_000)
+                    } catch (e: Exception) {
+                        runCatching { conn.close() }
+                        val mode = ai.rootforge.os.checkup.MultiPhoneCheckup.modeFromAndroid(target, null, wifi, e.message ?: "failed")
+                        val note = if (mode == ai.rootforge.os.checkup.CheckupMode.UNAUTHORIZED) {
+                            "Unlock this phone and tap Allow USB debugging, then check again."
+                        } else {
+                            "This phone did not answer over USB debugging."
+                        }
+                        return ai.rootforge.os.checkup.CheckupProbe(target, mode, known, problems = listOf(note))
+                    }
+                    readAdb(conn)
+                    conn.close()
+                } finally {
+                    runCatching { transport.close() }
+                }
+            }
+            return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.MultiPhoneCheckup.modeFromAndroid(target, banner, wifi), identity, health, integrity, problems)
+        }
+
+        // Fastboot
+        if (active) {
+            fastboot?.let { fb ->
+                if (identity == null) identity = DeviceIdentityParser.fromFastboot(fb.getvarAll { }, target)
+            }
+        } else {
+            val transport = openTransport(target)
+            try {
+                val fb = FastbootClient(transport)
+                identity = DeviceIdentityParser.fromFastboot(fb.getvarAll { }, target)
+                fb.close()
+            } catch (e: Exception) {
+                problems += "The bootloader did not answer."
+            } finally {
+                runCatching { transport.close() }
+            }
+        }
+        return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.FASTBOOT, identity, null, null, problems)
+    }
+
+    private fun thisPhoneProbe(): ai.rootforge.os.checkup.CheckupProbe {
+        fun sh(cmd: String): String? = runCatching {
+            ai.rootforge.os.recovery.ProcessCapture.run(listOf("sh", "-c", cmd), 30_000).output
+        }.getOrNull()
+        val props = localGetprop()
+        val pkgs = sh("pm list packages").orEmpty()
+        val identity = DeviceIdentityParser.fromAdb(props, pkgs, "this-phone", TargetMode.ADB)
+        val health = sh(ai.rootforge.os.health.PhoneHealth.COMMAND)
+        val integrity = sh(ai.rootforge.os.integrity.PlayIntegrityCheckup.COMMAND)
+            ?.let { ai.rootforge.os.integrity.PlayIntegrityCheckup.dropUntrustedPackageList(it) }
+        val problems = mutableListOf<String>()
+        if (health == null) problems += "Battery and storage could not be read."
+        if (integrity == null) problems += "Play Integrity signs could not be read."
+        val target = AttachedTarget("this-phone", 0, 0, TargetMode.ADB, null, true, "this-phone", android.os.Build.MODEL, android.os.Build.MANUFACTURER)
+        return ai.rootforge.os.checkup.CheckupProbe(target, ai.rootforge.os.checkup.CheckupMode.THIS_PHONE, identity, health, integrity, problems)
+    }
+
+    private fun checkupNow(): String =
+        java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+
+    /** Saves a finished report as Markdown (csv = false) or CSV (csv = true) in the library folder. */
+    suspend fun saveCheckupReport(report: ai.rootforge.os.checkup.MultiPhoneReport, csv: Boolean): Result<LibraryFile> =
+        operationOn(null, "Save check-up report") {
+            val text = if (csv) ai.rootforge.os.checkup.MultiPhoneCheckup.toCsv(report, knownSerials())
+            else ai.rootforge.os.checkup.MultiPhoneCheckup.toMarkdown(report, knownSerials())
+            val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+            val name = ai.rootforge.os.checkup.MultiPhoneCheckup.fileName(stamp, if (csv) "csv" else "md")
+            val dest = library.fileFor(name)
+            dest.writeText(text)
+            library.refresh()
+            log.info("Saved the multi-phone check-up to the library as " + name + ".")
+            LibraryFile(name, dest)
+        }
+
+    // ----- Factory image flash -----------------------------------------------------------------------------
+
+    suspend fun factoryCheckPhone(): Result<ai.rootforge.os.factory.FactoryPhoneCheck> =
+        operation("Factory image flash: check phone") { factoryEngine().checkPhone() }
+
+    suspend fun factoryPrepare(zip: LibraryFile, sha256: String, expectedCodename: String?): Result<ai.rootforge.os.factory.FactoryPrepareResult> =
+        operation("Factory image flash: verify & prepare ${zip.name}") { factoryEngine().prepare(zip.file, sha256, expectedCodename) }
+
+    fun factoryPlan(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        phone: ai.rootforge.os.factory.FactoryPhoneCheck?,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+    ): ai.rootforge.os.factory.FactoryFlashPlan = factoryEngine().plan(image, phone, mode)
+
+    suspend fun factoryFlash(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+    ): Result<ai.rootforge.os.factory.FactoryFlashOutcome> =
+        operation("Factory image flash (${mode.label})") { factoryEngine().flash(image, mode) }
+
+    private fun factoryEngine(): ai.rootforge.os.factory.FactoryFlashEngine =
+        ai.rootforge.os.factory.FactoryFlashEngine(library, approvals, log, AndroidFactoryFlashBridge())
+
+    private inner class AndroidFactoryFlashBridge : ai.rootforge.os.factory.FactoryFlashBridge {
+        override val hasHostFastbootUpdate: Boolean = false
+        override val singleDownloadLimit: Long = 0xFFFFFFFFL
+
+        override suspend fun connectedMode(): TargetMode? = if (activeTarget != null || fastboot != null || adb?.connected == true) currentMode else null
+
+        override suspend fun fastbootGetvarAll(): Map<String, String> = requireFastboot().getvarAll()
+
+        override suspend fun flashPartition(partition: String, image: File) {
+            val fb = requireFastboot()
+            val max = fb.maxDownloadSize()
+            if (max != null && image.length() > max) {
+                throw IOException(
+                    "${image.name} (${ai.rootforge.os.core.humanSize(image.length())}) is larger than the phone accepts in one piece " +
+                        "(${ai.rootforge.os.core.humanSize(max)}). The phone app cannot split it; use the PC app for this factory image.",
+                )
+            }
+            image.inputStream().buffered().use {
+                fb.flash(partition, it, image.length(), { d, t -> setProgress("Writing $partition", d, t) }) { line -> log.out(line) }
+            }
+            clearProgress()
+        }
+
+        override suspend fun erasePartition(partition: String) = requireFastboot().erase(partition)
+
+        override suspend fun downloadAndCommand(image: File, command: String) {
+            image.inputStream().buffered().use { requireFastboot().downloadAndCommand(command, it, image.length()) { line -> log.out(line) } }
+        }
+
+        override suspend fun rebootBootloader() {
+            runCatching { requireFastboot().reboot(RebootTarget.BOOTLOADER) }
+        }
+
+        override suspend fun rebootFastbootd() {
+            runCatching { requireFastboot().reboot(RebootTarget.FASTBOOTD) }
+        }
+
+        override suspend fun rebootSystem() {
+            runCatching { fastboot?.reboot(RebootTarget.SYSTEM) }
+        }
+
+        override suspend fun waitForFastboot(timeoutMs: Long): Boolean {
+            kotlinx.coroutines.delay(3000)
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (System.currentTimeMillis() < deadline) {
+                if (currentMode == TargetMode.FASTBOOT && fastboot != null) {
+                    if (runCatching { fastboot!!.getvar("product") }.isSuccess) return true
+                }
+                kotlinx.coroutines.delay(1000)
+            }
+            return false
+        }
+
+        override suspend fun hostFastbootUpdate(imageZip: File, wipe: Boolean, onLine: (String) -> Unit) {
+            throw IOException("The phone app runs the update steps itself.")
+        }
+    }
+
+    // ----- Bootloop rescue ---------------------------------------------------------------------------------
+
+    suspend fun rescueCheck(): Result<Pair<ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>>> =
+        operation("Bootloop rescue: check phone") { rescueEngine().check() }
+
+    suspend fun rescueFixModules(fix: ai.rootforge.os.rescue.ModuleFix): Result<Unit> =
+        operation("Bootloop rescue: ${fix.label}") { rescueEngine().fixModules(fix) }
+
+    suspend fun rescueRestore(fileName: String): Result<Unit> =
+        operation("Bootloop rescue: put back $fileName") { rescueEngine().restoreStock(fileName) }
+
+    suspend fun rescueSwitchSlot(): Result<String> =
+        operation("Bootloop rescue: switch boot copy") { rescueEngine().switchSlot() }
+
+    private fun rescueEngine(): ai.rootforge.os.rescue.BootloopRescueEngine =
+        ai.rootforge.os.rescue.BootloopRescueEngine(library, approvals, log, AndroidBootloopRescueBridge())
+
+    private inner class AndroidBootloopRescueBridge : ai.rootforge.os.rescue.BootloopRescueBridge {
+        override suspend fun probe(): ai.rootforge.os.rescue.RescueProbeFacts {
+            val mode = currentMode
+            val connected = activeTarget != null || adb?.connected == true || fastboot != null
+            if (mode == null || !connected) return ai.rootforge.os.rescue.RescueProbeFacts(connectedMode = null)
+            if (mode == TargetMode.FASTBOOT) {
+                val vars = requireFastboot().getvarAll()
+                val fbTarget = activeTarget
+                val identity = if (fbTarget != null) DeviceIdentityParser.fromFastboot(vars, fbTarget) else DeviceIdentityParser.fromFastboot(vars)
+                return ai.rootforge.os.rescue.RescueProbeFacts(
+                    connectedMode = TargetMode.FASTBOOT,
+                    identity = identity.toTargetIdentity(),
+                    fastbootVars = vars,
+                )
+            }
+            if (mode != TargetMode.ADB) return ai.rootforge.os.rescue.RescueProbeFacts(connectedMode = mode)
+            val conn = requireAdb()
+            val banner = conn.banner
+            fun sh(cmd: String): String = runCatching { conn.shell(cmd, timeoutMs = 10_000).output }.getOrDefault("")
+            val props = DeviceIdentityParser.parseGetpropDump(sh("getprop"))
+            val identity = DeviceIdentityParser.fromAdb(props, "")
+            val idOut = sh("id")
+            val shellRoot = idOut.contains("uid=0")
+            val suOut = if (shellRoot) "" else sh("su -c id")
+            val rooted = shellRoot || suOut.contains("uid=0")
+            val listCmd = if (shellRoot) "ls -1 /data/adb/modules" else "su -c 'ls -1 /data/adb/modules'"
+            val modules = if (rooted) ai.rootforge.os.rescue.RescueModeDetector.parseModuleList(sh(listCmd)) else emptyList()
+            val magisk = if (rooted) {
+                sh(if (shellRoot) "magisk -V" else "su -c 'magisk -V'").trim().let { it.isNotEmpty() && it.all(Char::isDigit) }
+            } else false
+            val bootanim = props["init.svc.bootanim"]?.trim()
+            return ai.rootforge.os.rescue.RescueProbeFacts(
+                connectedMode = TargetMode.ADB,
+                adbBanner = banner,
+                bootCompleted = props["sys.boot_completed"],
+                bootAnimStopped = bootanim?.let { it == "stopped" },
+                identity = identity.toTargetIdentity(),
+                rootShell = rooted,
+                shellIsRoot = shellRoot,
+                moduleNames = modules,
+                hasMagisk = magisk,
+            )
+        }
+
+        override suspend fun adbShell(command: String): ai.rootforge.os.rescue.RescueShellResult {
+            val r = requireAdb().shell(command, timeoutMs = 120_000)
+            return ai.rootforge.os.rescue.RescueShellResult(r.output, r.exitCode == null || r.exitCode == 0)
+        }
+
+        override suspend fun adbRebootBootloader() {
+            log.command("adb reboot bootloader")
+            requireAdb().reboot("bootloader")
+        }
+
+        override suspend fun waitForFastboot(timeoutMs: Long): Boolean {
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (System.currentTimeMillis() < deadline) {
+                if (currentMode == TargetMode.FASTBOOT && fastboot != null) return true
+                kotlinx.coroutines.delay(1000)
+            }
+            return false
+        }
+
+        override suspend fun fastbootGetvarAll(): Map<String, String> = requireFastboot().getvarAll()
+
+        override suspend fun fastbootFlash(partition: String, image: LibraryFile) {
+            log.command("fastboot flash $partition ${image.name}")
+            image.file.inputStream().buffered().use {
+                requireFastboot().flash(partition, it, image.size, { d, t -> setProgress("Writing $partition", d, t) }) { line -> log.out(line) }
+            }
+            clearProgress()
+        }
+
+        override suspend fun fastbootSetActive(slot: String) {
+            require(slot == "a" || slot == "b") { "bad slot" }
+            requireFastboot().setActiveSlot(slot)
+        }
+
+        override suspend fun fastbootReboot() {
+            log.command("fastboot reboot")
+            requireFastboot().reboot(RebootTarget.SYSTEM)
+        }
+    }
+
+    private fun oneTapRootEngine(): ai.rootforge.os.root.OneTapRootEngine =
+        ai.rootforge.os.root.OneTapRootEngine(library, approvals, log, AndroidOneTapRootBridge())
+
+    private inner class AndroidOneTapRootBridge : ai.rootforge.os.root.OneTapRootBridge {
+        override suspend fun currentMode(): TargetMode? = currentMode
+
+        override suspend fun readProbe(): ai.rootforge.os.root.RootDeviceProbe {
+            val target = activeTarget
+            if (currentMode == TargetMode.FASTBOOT) {
+                val vars = requireFastboot().getvarAll()
+                val identity = if (target != null) {
+                    DeviceIdentityParser.fromFastboot(vars, target)
+                } else {
+                    DeviceIdentityParser.fromFastboot(vars)
+                }
+                publishIdentity(identity)
+                val hasInitBoot = when {
+                    vars.keys.any { it.startsWith("has-slot:init_boot") || it.startsWith("partition-size:init_boot") } -> true
+                    vars.keys.any { it.startsWith("partition-size:boot") } -> false
+                    else -> null
+                }
+                return ai.rootforge.os.root.RootDeviceProbe(identity = identity, hasInitBoot = hasInitBoot)
+            }
+            val conn = requireAdb()
+            val props = DeviceIdentityParser.parseGetpropDump(conn.shell("getprop", timeoutMs = 20_000).output)
+            val pkgs = conn.shell("pm list packages", timeoutMs = 30_000).output
+            val identity = if (target != null) {
+                DeviceIdentityParser.fromAdb(props, pkgs, target)
+            } else {
+                DeviceIdentityParser.fromAdb(props, pkgs)
+            }
+            publishIdentity(identity)
+            val kernelRaw = conn.shell("uname -r", timeoutMs = 10_000).output.trim().ifBlank { null }
+            val byName = conn.shell("ls /dev/block/by-name", timeoutMs = 10_000).output
+            val hasInitBoot = when {
+                byName.lines().any { it.trim().startsWith("init_boot") } -> true
+                byName.lines().any { it.trim().startsWith("boot") } -> false
+                else -> null
+            }
+            val batteryOut = conn.shell("dumpsys battery", timeoutMs = 15_000).output
+            val battery = ai.rootforge.os.health.PhoneHealth.parseBattery(batteryOut)
+            val charging = battery.power?.let { !it.equals("Battery", ignoreCase = true) }
+            val suOut = runCatching { conn.shell("su -c id", timeoutMs = 10_000) }.getOrNull()
+            val rooted = (suOut?.exitCode == null || suOut.exitCode == 0) && suOut?.output?.contains("uid=0") == true
+            val firstApi = (props["ro.board.first_api_level"] ?: props["ro.product.first_api_level"])?.toIntOrNull()
+            return ai.rootforge.os.root.RootDeviceProbe(
+                identity = identity,
+                kernelRaw = kernelRaw,
+                cpuAbi = props["ro.product.cpu.abi"]?.trim()?.ifBlank { null },
+                firstApiLevel = firstApi,
+                hasInitBoot = hasInitBoot,
+                currentRootActive = rooted,
+                batteryPercent = battery.levelPercent,
+                batteryCharging = charging,
+            )
+        }
+
+        override suspend fun readStockPartitionViaSu(partition: String, slotSuffix: String, saveAsName: String): LibraryFile {
+            require(partition == "boot" || partition == "init_boot") { "Unsupported partition: $partition" }
+            require(slotSuffix == "" || slotSuffix == "_a" || slotSuffix == "_b") { "Unsupported slot suffix: $slotSuffix" }
+            val conn = requireAdb()
+            val remote = "/data/local/tmp/rf-stock-$partition.img"
+            val block = "/dev/block/by-name/$partition$slotSuffix"
+            val dd = conn.shell("su -c 'dd if=$block of=$remote bs=4096 && chmod 644 $remote'", timeoutMs = 120_000)
+            if (dd.exitCode != null && dd.exitCode != 0) throw IOException("Could not read $block as root: ${dd.output.ifBlank { "dd failed" }}")
+            return try {
+                pullToLibrary(remote, saveAsName)
+            } finally {
+                runCatching { conn.shell("rm -f $remote", timeoutMs = 10_000) }
+            }
+        }
+
+        override suspend fun stageBootImage(image: LibraryFile) {
+            val remote = RootPaths.stagedBootPath()
+            log.command("adb push ${image.name} $remote")
+            image.file.inputStream().use { requireAdb().push(it, image.size, remote) { d, t -> setProgress("Pushing ${image.name}", d, t) } }
+            clearProgress()
+        }
+
+        override suspend fun launchManager(manager: RootManager) {
+            log.command("adb shell monkey -p ${manager.packageName}")
+            val r = requireAdb().shell("monkey -p ${manager.packageName} -c android.intent.category.LAUNCHER 1", timeoutMs = 30_000)
+            log.out(r.output)
+        }
+
+        override suspend fun findAndPullPatched(manager: RootManager): LibraryFile {
+            val r = requireAdb().shell("ls -t ${RootPaths.DOWNLOAD_DIR}", timeoutMs = 15_000)
+            val remoteName = r.output.lines().map { it.trim() }
+                .firstOrNull { it.startsWith(manager.patchedPrefix) && it.endsWith(".img") }
+                ?: throw IOException("No ${manager.patchedPrefix}*.img found in ${RootPaths.DOWNLOAD_DIR} yet. Finish patching in ${manager.label} first.")
+            require(Regex("[A-Za-z0-9._-]+\\.img").matches(remoteName)) { "unexpected file name" }
+            return pullToLibrary("${RootPaths.DOWNLOAD_DIR}/$remoteName", remoteName)
+        }
+
+        override suspend fun rebootToBootloader() {
+            log.command("adb reboot bootloader")
+            requireAdb().reboot("bootloader")
+        }
+
+        override suspend fun waitForFastboot(timeoutMs: Long): Boolean {
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (System.currentTimeMillis() < deadline) {
+                if (currentMode == TargetMode.FASTBOOT && fastboot != null) return true
+                kotlinx.coroutines.delay(1000)
+            }
+            return false
+        }
+
+        override suspend fun fastbootGetvarAll(): Map<String, String> = requireFastboot().getvarAll()
+
+        override suspend fun fastbootFlash(partition: String, image: LibraryFile) {
+            log.command("fastboot flash $partition ${image.name}")
+            image.file.inputStream().buffered().use {
+                requireFastboot().flash(partition, it, image.size, { d, t -> setProgress("Flashing $partition", d, t) }) { line -> log.out(line) }
+            }
+            clearProgress()
+        }
+
+        override suspend fun fastbootBoot(image: LibraryFile) {
+            log.command("fastboot boot ${image.name}")
+            image.file.inputStream().buffered().use {
+                requireFastboot().bootImage(it, image.size, { d, t -> setProgress("Sending ${image.name}", d, t) }) { line -> log.out(line) }
+            }
+            clearProgress()
+        }
+
+        override suspend fun fastbootRebootSystem() {
+            log.command("fastboot reboot")
+            requireFastboot().reboot(RebootTarget.SYSTEM)
+        }
+
+        override suspend fun verifyRootStatus(manager: RootManager): ai.rootforge.os.root.RootVerifyResult {
+            val conn = requireAdb()
+            val pkgs = runCatching { conn.shell("pm list packages", timeoutMs = 20_000).output }.getOrDefault("")
+            val installed = pkgs.contains("package:${manager.packageName}")
+            val su = runCatching { conn.shell("su -c id", timeoutMs = 15_000) }.getOrNull()
+            val out = su?.output?.trim().orEmpty()
+            val rooted = (su?.exitCode == null || su.exitCode == 0) && out.contains("uid=0")
+            val summary = when {
+                rooted -> "Root is active (uid=0) with ${manager.label}."
+                installed -> "${manager.label} is installed, but shell root did not answer uid=0 yet. Open ${manager.label} on the phone to finish setup or allow shell access."
+                else -> "Root is not active yet and ${manager.label} was not found in installed packages."
+            }
+            return ai.rootforge.os.root.RootVerifyResult(rooted, out, installed, summary)
+        }
+    }
+
     // ----- modules ------------------------------------------------------------------------------------
 
     suspend fun buildModule(spec: ModuleSpec): Result<BuiltModule> = operation("Build module ${spec.id}") {
@@ -917,7 +1591,7 @@ class TargetController(
         clearProgress()
         val bin = manager.moduleBinary
         val cmd = "su -c '$bin ${manager.moduleInstallCommand.substringAfter(' ')} $remote'"
-        log.warn("The target may show a Superuser prompt for the shell; allow it once.")
+        log.warn("The target may show a Superuser prompt for the shell; allow it once. On Magisk 31.1 and later there is no prompt: allow Shell ahead of time in the Magisk app's Superuser tab.")
         log.command("adb shell $cmd")
         val r = conn.shell(cmd, timeoutMs = 180_000) { log.out(it) }
         conn.shell("rm -f $remote")
@@ -967,7 +1641,7 @@ class TargetController(
                 phrase = "INSTALL MODULE",
             )
             if (!approved) throw IOException("Install was not confirmed; nothing was installed on this phone.")
-            log.warn("This phone may show a Superuser prompt; allow it once.")
+            log.warn("This phone may show a Superuser prompt; allow it once. On Magisk 31.1 and later there is no prompt: allow RootForge ahead of time in the Magisk app's Superuser tab.")
             log.command(plan.displayCommand)
             val r = ProcessRootSession().su(plan.script, 180_000)
             log.out(r.output)

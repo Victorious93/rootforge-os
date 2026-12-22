@@ -235,6 +235,8 @@ Safety stays the same in the usual ways: dry-run stays the default where it alre
 1. Open **Devices**.
 2. Plug the phones in. Grant USB access if a row asks. On a PC, unlock the phone and allow this computer if adb says unauthorized. A Linux row that used to vanish (`no permissions`, missing udev rules) now stays on Devices until you can talk to it.
 3. Tap **Identify attached** if a card is still empty.
+
+**Why isn't my phone showing up?** Devices has this button, and the checklist opens by itself while no phone is listed. It walks through nine steps in order: cable and USB port, USB mode on the phone, Developer options and USB debugging, the "Allow USB debugging?" prompt, Windows drivers (official Google and phone-maker driver pages), Linux permissions (udev rules and the plugdev group), restarting the adb server (computer only), fastboot mode, and RootForge's own USB permission (phone app only). It uses what the scan already saw to mark one step **Likely cause**: nothing seen points at the cable; on the phone app, a phone without USB permission points at that permission, and an unrecognised USB device at the USB mode; on a computer, `unauthorized` points at the prompt, `no permissions` at Linux permissions, `offline` at the adb server, and a phone-like USB device that adb does not list at USB debugging. Steps that do not apply are marked **Not needed here**. **Scan again** re-runs the scan. The checklist only reads; it changes nothing on the phone.
 4. Read the Root plan and the Root wizard. Open the tool you need for that phone. Do not skip the erase line or the typed phrase.
 
 ### Support table
@@ -246,9 +248,11 @@ Drawer → **Support table** (Android app and desktop client). It shows what Roo
 - Search matches maker, model or codename. Up to 60 models are shown at once.
 - A row says what is possible, not that RootForge was tested on that model.
 
+- **Can this phone be unlocked and rooted in 2026?** At the top of the Support table you can pick a maker (and optionally a model, Android version, where it was sold and who sold it). The same check appears on each identified phone on Devices, before its Root plan, and on the Root screen before the root steps. The answer is **Yes, officially**, **Yes, but…**, **Not officially** or **Unknown**, with how sure it is, what it needs, what you can lose, the official unlock page, the source and the last-checked date. For **Not officially** only the verdict and the reason are shown.
+
 **Wireless debugging (Devices)**
 
-Devices has a **Wireless debugging** card for target phones on Android 11 and newer. On the target phone, open Developer options → Wireless debugging → **Pair device with pairing code**. Type the IP address and port it shows and the six-digit code, then tap **Pair**. The code is never written to the log and is cleared after each try. Then type the address shown on the Wireless debugging screen itself (a different port) and tap **Connect**. Both phones must be on the same Wi-Fi network.
+Devices has a **Wireless debugging** card for target phones on Android 11 and newer. On the target phone, open Developer options → Wireless debugging → **Pair device with pairing code**. Type the IP address and port it shows and the six-digit code, then tap **Pair**. The code is never written to the log and is cleared after each try. Then type the address shown on the Wireless debugging screen itself (a different port) and tap **Connect**. Both phones must be on the same Wi-Fi network. Instead of typing either address, tap **Find phones**: RootForge looks for Wireless debugging on the network for a few seconds and lists what it finds, and **Use** fills in the address. The pairing address shows up only while the phone's pairing screen is open. The desktop client finds phones with `adb mdns services`, which needs a recent adb.
 
 On the desktop client the card runs the computer's own `adb pair` and `adb connect`, and the phone then appears in Devices like a USB one. The phone app does the same itself, with no adb: it pairs with the same encrypted exchange Android uses, then connects over TLS with its own debugging key, and the connected phone shows in Devices as **Wi-Fi** and its address. Pairing from the phone app needs Android 12 or newer on the phone running RootForge; connecting works on any phone RootForge supports. If Connect says the phone refused the encrypted connection, pair again, for example after the host was removed from the paired devices list on the Wireless debugging screen.
 
@@ -281,7 +285,7 @@ A hub. The buttons call the **same** code as the dedicated ADB / Fastboot screen
 |---|---|
 | **Guide** | Read the cable, OTG, USB debugging, bootloader key-combo and first-RSA notes |
 | **Scan** | Refresh USB devices; grant permission; connect |
-| **ADB** | Device check, shell, packages, push/pull, screen info, screenshot, screen recording, logcat |
+| **ADB** | Device check, shell, packages, push/pull, file browser, APK backup, phone health, screen info, screenshot, screen recording, logcat |
 | **Fastboot** | Partition info, unlock (`UNLOCK`), flash a library image (`FLASH <partition>`), reboot |
 | **Inspect** | See file kind, size, SHA-256 and sidecar claim. Type an expected hash to verify. Does not talk to the phone |
 | **Log** | The same saved command log as the bottom panel |
@@ -330,11 +334,45 @@ Needs the target in Android with USB debugging on, or in recovery sideload mode.
 
 1. Import the APK.
 2. Tap **Install APK** and pick it.
+3. If the library also holds that app's split files from **Back up an app** (`<package>-split_….apk`), pick the base `<package>.apk`: RootForge installs the base and every split together.
 
 **Push or pull a file**
 
 1. **Push:** pick a library file and a path on the target.
 2. **Pull:** type the remote path and a name to save as.
+
+**Check the phone's health**
+
+On the ADB screen, **App manager** looks at one app on the connected phone. Type its package name (**User apps** under Shell lists them) and tap **Show details** to see its version, target SDK, install and update dates, who installed it, whether it is disabled or stopped, and its permissions, read from `dumpsys package` for the phone's main user. **Open** starts the app. **Force stop** stops it until it is opened again. **Grant** and **Revoke** change one runtime permission (camera, location, notifications and the like) after you confirm; you can change it back the same way or in the phone's app settings. Permissions granted at install time cannot be changed here. **Clear data** runs `pm clear`, which deletes the app's files, accounts and settings for good while keeping it installed, so it asks you to type `CLEAR DATA` first.
+
+**Running processes** → **Show processes** reads the phone's process list with `ps` and shows the 30 using the most memory, with their CPU use where the phone reports it. A process that belongs to an app has a **Stop** button, which force-stops that app until it is opened again; system processes have none. It only reads otherwise.
+
+**Phone properties** → **Read properties** reads the phone's system properties with `getprop` (model, Android version, security patch, boot and bootloader state, SELinux, radio and the rest), sorted into plain groups. Type in the search box to keep only those whose name or value contains every word you type. Serial number, IMEI, MEID and ICCID values are shown as their last four characters only. It only reads.
+
+On the ADB screen, **Phone health** → **Check** reads the battery (level, charging, power source, Android's health code, temperature, voltage, type and, where the phone shows it without root, charge cycles) and the free space on `/data` and shared storage. It warns when the battery is hot (45 °C or more), below 30% and not charging, reported as other than Good, or when internal storage is 90% full. A low or hot battery is a reason to wait before flashing. It only reads.
+
+**Play Integrity check-up.** The ADB screen (under Phone health) and the Root screen (under the 2026 unlock check) have a **Play Integrity check-up** card. **Check connected phone** reads the phone over ADB; in the phone app, **Check this phone** reads the phone RootForge runs on. It only reads `getprop`, `getenforce` and `pm list packages`. It shows an estimate for each of the three Play Integrity levels (Basic, Device, Strong) and every sign it read: bootloader lock, verified boot state, SELinux mode, build signature, debug build, Android version, security patch age, whether a root app is installed and whether Google Play Services is installed, each with a plain explanation. Every result is an estimate from signs on the phone, not a live answer from Google's Play Integrity server, which needs a Play Console project and key. It suggests no way to change or hide these signs. On the phone itself, Android hides most other apps from RootForge, so a short app list is shown as Unknown rather than as missing.
+
+**Port forwarding (desktop client)**
+
+On the desktop client, the ADB screen has **Port forwarding**. Type a port for this computer and one for the phone, then:
+
+- **Computer to phone** (`adb forward`): opening that port on this computer reaches the phone's port. The phone's side can also be `localabstract:<name>`, for example `localabstract:chrome_devtools_remote` to inspect Chrome on the phone.
+- **Phone to computer** (`adb reverse`): opening the phone's port reaches this computer, for example a dev server running on the PC.
+
+**List** shows the forwards for the connected phone, and **Remove** takes one off. They last until you remove them, unplug the phone or restart adb. The phone app cannot forward ports yet.
+
+**Browse the target's files**
+
+1. In **Browse files**, type a folder (it starts at `/sdcard`) and tap **Open**.
+2. Tap **Open** on a folder to go into it, or **Up** to go back.
+3. Tap **Pull** on a file to copy it into the library. Browsing only reads; nothing on the target changes. Folders that Android keeps private to other apps show as empty without root.
+
+**Back up an app's APK**
+
+1. Under **Shell**, tap **User apps** to see package names.
+2. Type the package name in **Back up an app** and tap **Back up APK**.
+3. RootForge runs `pm path` and pulls each APK into the library: `<package>.apk`, plus one file per split for apps that ship in parts. Keep split files together, because installing the app again needs all of them. App data and settings are not included, and nothing changes on the target.
 
 **Sideload a zip**
 
@@ -501,7 +539,7 @@ You can also open this screen from Dashboard **Builds for this device** → **In
 1. Open **Custom Recovery** (drawer, or **Install with Custom Recovery** on the catalog card). The screen detects **this phone** (Android app) and, if connected, the **USB ADB target**. Tap **Detect** to read `ro.product.device` / `ro.build.product`, `ro.serialno` (through `su` on this phone, because the app itself cannot read the serial), whether `su -c id` reports `uid=0`, A/B vs A-only, and whether `/dev/block/by-name` has `recovery` / `recovery_a` / `recovery_b`.
 2. Pick **This phone** or **USB target**.
 3. Tap **Look up TWRP & PitchBlack** (or **Look up TWRP** / **Look up PitchBlack** when opened from the catalog) to list official files for that codename (https only, official hosts only). Or pick a local `.img` / `.zip` from the library.
-4. **Download** copies a listed file into the library. The SHA-256 is always shown. When TWRP published a `.img.md5`, a mismatch refuses the write/download. PGP is **not** verified (the app does not ship a keyring).
+4. **Download** copies a listed file into the library. Before a TWRP download, the app fetches the `.md5` and `.sha256` files TWRP keeps next to the image; a mismatch with either one refuses the download, and later the write. A checksum file that is missing or not in its usual one-line form is skipped, and the log says so. The SHA-256 of the stored file is always shown. PGP is **not** verified (the app does not ship a keyring).
 5. **Dry-run is on by default.** **Run dry-run** prints the `dd` commands and stats the partition. It does not write.
 6. Turn dry-run off and tap **Write recovery**. Type `FLASH RECOVERY`. RootForge backs up the current recovery partition into app storage first, then writes only `recovery` / `recovery_a` / `recovery_b`.
 7. **Reboot to recovery now** is a separate button (`su reboot recovery` or `adb reboot recovery`). A write never reboots by itself.

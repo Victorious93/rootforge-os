@@ -7,6 +7,79 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Phone properties (2026-12-21)
+- ADB screen, phone app and desktop: **Phone properties** reads `getprop`, groups the properties (build and model, boot and bootloader, security, radio and network, other) and searches them by key or value. Serial, IMEI, MEID and ICCID values are masked to their last four characters; the full list is not written to the log.
+- `:core` `PhoneProperties` (+3 tests). Not run on a phone or a desktop window.
+
+### Running processes (2026-12-21)
+- ADB screen, phone app and desktop: **Running processes** lists the 30 processes using the most memory (and CPU where `ps` reports it). An app's process has a **Stop** button (force stop); system processes have none.
+- `:core` `ProcessList` reads toybox `ps -o`, plain `ps -A` and the Android 7 `ps` layout from their header line, and skips kernel threads and its own `ps`/`sh` (+3 tests). Not run on a phone or a desktop window.
+
+### App manager (2026-12-21)
+- ADB screen, phone app and desktop: **App manager** shows one app's version, target SDK, install and update dates, installer, enabled and stopped state, and permissions, read from `dumpsys package` for user 0. **Open** (`monkey` launcher intent), **Force stop**, **Grant** / **Revoke** a runtime permission (asks first), and **Clear data** (`pm clear`, typed `CLEAR DATA`).
+- `:core` `AppManager` parses `dumpsys package` (first `Package [...]` block only, so an updated system app's factory copy is skipped; user 0 only) and `AppManagerRunner` runs the actions over either shell (+7 tests). Package and permission names must be plain names or nothing is sent. Not run on a phone or a desktop window.
+
+### Multi-phone check-up report (2026-12-20)
+- New **Multi-phone check-up** screen in the menu of the phone app and the PC app. **Check all phones** reads every connected phone at once (USB, Wireless debugging, recovery, fastboot, phones seen but not allowed or offline, and Qualcomm 9008), and in the phone app also **this phone** when ticked. It shows a summary (phones checked, running Android, fastboot, recovery, not reachable, rooted, unlockable in 2026, need attention, ready) and one card per phone: mode, maker, model, codename, Android version, battery and storage, 2026 unlock answer, root status, and Play Integrity estimate (labelled as an estimate).
+- **Export Markdown**, **Export CSV**, **Copy Markdown** and **Copy CSV**. Reports are saved in the library folder. Serial numbers show only the last four characters, text that looks like a password or token is hidden, and CSV cells that start with `=` `+` `-` or `@` are saved as text so a spreadsheet does not run them as formulas.
+- Strictly read-only: it only lists phones and reads `getprop`, `pm list packages`, `dumpsys battery`, `df`, `getenforce` and `fastboot getvar all`. A phone that fails one read is marked, and the rest of the batch still finishes. The connected phone stays connected.
+- `:core` `MultiPhoneCheckup` (+11 tests). `:desktop` `HostControllerMultiPhoneCheckupTest` (+3 tests). Not run on a phone or a desktop window.
+
+### One-Tap Root refuses a backup for the wrong startup partition (2026-12-20)
+- One-Tap Root now refuses to flash when the saved original image is for a different partition than the one about to be written (for example an `init_boot` backup while APatch would write `boot`). It also refuses a stock or patched file whose boot-image header does not match that partition: `boot` must contain a kernel, `init_boot` must not. One-Tap Undo uses the same image check. Without this, switching from Magisk or KernelSU to APatch on a Pixel 7 or newer could write `boot` with only an `init_boot` backup, and Undo would restore the wrong partition.
+- `:core` `partitionImageMismatch` (+2 tests). `:core:test` 685/0 (2 skipped). `:desktop:test` 16/0. Not run on a phone or a desktop window.
+
+### Official Pixel firmware helper (2026-12-20)
+- Root screen, One-Tap Root tab (phone app and desktop): **Need the stock file? Official Pixel helper**. It opens by itself when the checked phone is a Google Pixel. It shows the Pixel model, the build number from the phone, and whether the stock file is `init_boot.img` (Pixel 7 and newer) or `boot.img` (Pixel 6 and older), or `boot.img` when the chosen root app is APatch. It links only to Google's official factory image and full OTA pages (`developers.google.com/android/images#<codename>` and `/ota#<codename>`).
+- The user imports the factory image zip downloaded from Google and pastes the SHA-256 Google prints next to it. RootForge refuses a mismatch, a factory image for a different Pixel, unsafe paths inside either zip (zip-slip), damaged zips, and oversized entries. It opens the nested `image-<codename>-<build>.zip`, takes out `init_boot.img` or `boot.img`, checks the Android boot image header, saves it in `pixel-firmware/<codename>-<build>/` with its SHA-256, copies it into the library, and selects it as the original startup image in step 3. A build number different from the phone's is shown as a warning. Full OTA zips are not unpacked.
+- `:core` `PixelFirmwareHelper` (+20 tests). Nothing is written to the phone. Not run on a phone or a desktop window.
+
+### Play Integrity check-up (2026-12-20)
+- ADB screen (under Phone health) and Root screen (under the 2026 unlock check), phone app and desktop: a **Play Integrity check-up** card. **Check connected phone** reads the phone over ADB; in the phone app, **Check this phone** reads the phone RootForge runs on. Read-only (`getprop`, `getenforce`, `pm list packages`).
+- Shows an estimate for Basic, Device and Strong integrity, plus each sign read (bootloader lock, verified boot state, SELinux mode, build signature, debug build, Android version, security patch age, root app installed, Google Play Services) with a plain explanation. Every result is labelled an estimate from signs on the phone, not a live Google Play Integrity answer. No spoofing, hiding or bypass suggestions.
+- `:core` `PlayIntegrityCheckup` (+11 tests).
+### Bootloop rescue (2026-12-20)
+- New **Bootloop rescue** screen in the menu (phone app and desktop), also reachable from a button at the top of the Root screen, for a phone that keeps restarting. **Check phone** reads the mode (Android running, stuck while starting, recovery, fastboot, seen but not allowed, EDL, or not found) without changing anything.
+- Four choices, lowest risk first: (1) turn off bad root add-ons, with Safe Mode button steps and, when ADB has root access, **Turn off all root add-ons** (adds the `disable` marker, nothing deleted) or **Remove all Magisk add-ons** (`magisk --remove-modules -n`), each with a typed confirmation; (2) put back a saved original `boot`/`init_boot` from One-Tap Root (or a library image with a matching safety file), re-checking SHA-256, the safety file, the phone match, `FlashSafety` and `FlashPlanner`, typed `RESCUE <partition>`; (3) switch the active A/B boot copy in fastboot, typed `SLOT a`/`SLOT b`, refused when the slot is unknown or the phone has one slot; (4) the **Why isn't my phone showing up?** helper plus button steps to reach fastboot or recovery.
+- `:core` `BootloopRescue` planner, detector, backup list, slot planner and engine (+18 core tests, +3 desktop tests). Not run on a phone or a desktop window.
+
+### TWRP published checksums (2026-12-20)
+- Custom Recovery, phone app and desktop: before a TWRP download, the app fetches the `.md5` and `.sha256` files TWRP keeps next to each image (with the file's page as Referer) and refuses the download if either does not match. Only a one-line checksum for that file name counts; an HTML answer, a list of several files or another file's checksum is ignored and the log says no checksum was found. The install step re-checks the same digests, and the screen shows the published SHA-256.
+- `:core` `RecoveryCatalogClient.withPublishedChecksums` and `RecoveryChecksum.publishedDigest` (+4 tests). Not run against `dl.twrp.me` (denied by this session's network policy), a phone or a desktop window.
+
+### Can this phone be unlocked and rooted in 2026? (2026-12-19)
+- Devices screen (phone app and desktop): each identified phone shows **Can this phone be unlocked and rooted in 2026?** before its Root plan. The Root screen shows the same check before the root steps. The Support table gets a **look it up by hand** card: pick a maker, and optionally the model, Android version, where it was sold and who sold it.
+- The answer is one of **Yes, officially**, **Yes, but…** (with what it needs), **Not officially** or **Unknown**. It also shows how sure the rule is (confirmed by the maker, reported, or unknown), what you can lose (erase, warranty, Knox, Widevine, banking apps), the official unlock page, the source and the last-checked date. A rule older than about 6 months shows an out-of-date warning.
+- **Not officially** shows only the verdict and the reason. No other unlock routes are suggested.
+- Optional **Sold by** and **Sold in** pickers let you correct what RootForge guessed. US Samsung model numbers (ending in U or U1) and Xiaomi mainland China builds (CNXM) are recognised from the phone's own details.
+- `:core` `UnlockRules` (version 1, researched 2026-12-19) and `Unlockability` (+17 tests), built on `BrandCatalog`, `SupportMatrix` and `UnlockPortals`.
+- The `devices` screenshot golden changed because the new check shows on the preview Pixel 8.
+### Magisk 31.1 wording and "Why isn't my phone showing up?" (2026-12-19)
+- Magisk 31.1 (Oct 25, 2026) removed the pop-up superuser request (root is now granted ahead of time in the Magisk app's Superuser tab) and the "Hide the Magisk app" repackaging feature. The Ask answer "Is my phone rooted?", the Superuser log hints, the Termux chroot launcher's `su` error, and the Root Guide pages (Magisk, rooting overview, troubleshooting, FAQ, framework comparison, Pixel, Samsung, OnePlus, Nothing, debloating, ad blocking) now say so. DenyList is still there and unchanged.
+- Devices screen, phone app and desktop: **Why isn't my phone showing up?** button, and a nine-step checklist that opens by itself while no phone is listed. It marks the likely cause from what the scan saw. `:core` `DeviceNotFoundHelper` (+15 tests).
+
+### Phone health (2026-12-19)
+- ADB screen, phone app and desktop: **Phone health** reads `dumpsys battery`, `df -k /data /sdcard` and the kernel's charge-cycle count (where readable without root) in one read-only command, shows them in plain words, and warns about a hot, low or failing battery or full internal storage before you flash.
+- `:core` `PhoneHealth` parses all three (+3 tests).
+### Port forwarding (desktop) (2026-12-19)
+- Desktop ADB screen: **Port forwarding** adds `adb forward` (computer to phone, phone side `tcp:` or `localabstract:`) and `adb reverse` (phone to computer), lists the rules for the connected phone and removes one. The phone app says it runs on the desktop: its own ADB client runs one stream at a time, and forwarding needs many.
+- `:core` `PortForward` checks endpoints (ports 1 to 65535, `localabstract:` only on the phone side), builds the adb arguments and parses `--list` output, keeping only the connected phone's forwards (+3 tests).
+
+### Install an app that comes in several APK files (2026-12-19)
+- **Install APK** now finds the split files that **Back up an app** saved next to a base APK (`<package>-split_*.apk`) and installs them all together: one `pm install-create` session on the phone app (write each part, commit, abandon on failure, staging files removed), `adb install-multiple -r` on the desktop. Before, a backed-up split app could not go back on.
+- `:core` `SplitInstall` matches only `<stem>-split_*.apk` names (a dot in the package is not a wildcard), reads the session id, and checks the staging path (+4 tests).
+
+### Browse the target's files (2026-12-19)
+- ADB screen, phone app and desktop: **Browse files** lists a folder on the target (`ls -la`), opens subfolders, goes up, and pulls a file into the library. Read-only. Bugjaeger has a file browser; RootForge only had push and pull by typed path.
+- `:core` `RemoteFiles` parses toybox `ls -la` (files, folders, links, device nodes, names with spaces), quotes paths for the target's shell, and refuses relative paths and newlines (+4 tests).
+
+### Back up an app's APK (2026-12-19)
+- ADB screen, phone app and desktop: **Back up an app** runs `pm path <package>` and pulls the base APK and every split into the library (`<package>.apk`, `<package>-<split>.apk`). Read-only on the target; no app data. Bugjaeger and app-manager tools have this; RootForge did not.
+- `:core` `ApkBackup` checks the package name, keeps only plain absolute `.apk` paths from `pm path`, and names the library files (+5 tests).
+### Find phones for Wireless debugging (2026-12-19)
+- The Wireless debugging card has **Find phones**: it lists the pairing and connect addresses that phones on the network advertise, and **Use** fills in the address, so nothing has to be typed but the six-digit code. The phone app uses Android's NSD (mDNS) for 8 seconds per tap; the desktop app runs `adb mdns services`.
+- `:core` `WirelessDiscovery` recognises `_adb-tls-pairing._tcp` and `_adb-tls-connect._tcp` in their usual spellings, parses `adb mdns services`, skips IPv6 and other services, and keeps one entry per phone and kind. The service name (which carries the phone's serial) is never shown or logged.
+
 ### This-phone Custom Recovery Detect reads the serial through su (2026-12-19)
 - Custom Recovery Detect on **This phone** used the app's own `getprop`. Since Android 8, SELinux hides `ro.serialno` / `ro.boot.serialno` from apps, so the probe serial stayed null. The later same-phone check runs `su -c getprop`, which does see the serial, and refused every dry-run and write with "not the one that was probed". Detect now keeps the `su` dump, matching the live re-check. USB ADB Detect is unchanged (`adb shell getprop` can read the serial).
 - Tests: `RecoveryLayoutTest.thisPhoneDetectKeepsTheSuDumpSerialTheAppCannotRead` and `RecoveryInstallerTest.aThisPhoneProbeWithoutSerialIsRefusedWhenTheLiveSuDumpHasOne`. `:core:test` **567/0** (2 skipped), `bash tests/run-tests.sh` **1113/0**, `bash tests/lint.sh` clean. `:app` not compiled here. Not run on a phone.

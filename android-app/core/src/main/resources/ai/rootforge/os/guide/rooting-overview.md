@@ -322,7 +322,7 @@ Symptoms: Root checker shows no root, apps can't get superuser access
 Solutions:
 1. Verify root manager app is installed and running
 2. Check if Zygisk is enabled (Magisk settings)
-3. Grant root permission when prompted by apps
+3. Allow root for the app: on Magisk 31.1 and later, grant it ahead of time in the Magisk app's Superuser tab (there is no pop-up request any more); older Magisk, KernelSU and APatch ask with a prompt
 4. Re-patch and re-flash boot image
 5. Verify the patched image wasn't overwritten by an OTA
 
@@ -338,7 +338,7 @@ Solutions (2026 best practices):
 2. Install Play Integrity Fix module (provides working device fingerprint)
 3. Install **[Tricky Store](https://github.com/5ec1cff/TrickyStore)** for advanced key attestation spoofing
 4. Install **[Shamiko](https://github.com/LSPosed/LSPosed.github.io)** (closed-source) or **[Zygisk Assistant](https://github.com/snake-4/Zygisk-Assistant)** (open-source) for better root hiding
-5. Hide the Magisk app (Settings → Hide the Magisk app → repackage with random name)
+5. Keep the Magisk app out of sight: Magisk 31.1 removed "Hide the Magisk app", so uninstall the Magisk app after setup; on older Magisk, Settings → Hide the Magisk app repackaged it with a random name
 6. Use **[Zygisk Next](https://github.com/Dr-TSNG/ZygiskNext)** (alternative Zygisk implementation, works on KernelSU too)
 7. Clear banking app data after setting up hiding
 8. See [detailed Play Integrity troubleshooting](guide:troubleshooting#play-integrity-and-banking-apps)

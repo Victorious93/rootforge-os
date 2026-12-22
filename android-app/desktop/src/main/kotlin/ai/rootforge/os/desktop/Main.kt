@@ -145,6 +145,9 @@ private fun rememberDesktopUiState(
     val catalog by buildCatalog.loaded.collectAsState()
     val identities by controller.identities.collectAsState()
     val serialBusy by controller.serialBusy.collectAsState()
+    val wirelessFound by controller.wirelessFound.collectAsState()
+    val wirelessScanning by controller.wirelessScanning.collectAsState()
+    val scanFacts by controller.scanFacts.collectAsState()
     val bridge by settings.bridgeEnabledFlow.collectAsState()
     val auto by settings.autoConnectFlow.collectAsState()
     val paired by pairing.paired.collectAsState()
@@ -162,9 +165,15 @@ private fun rememberDesktopUiState(
             "A Raspberry Pi uses this same Linux host path. On Windows also install the Google USB driver / Qualcomm 9008 driver — see the README.",
         identities = identities,
         serialBusy = serialBusy,
+        desktopScan = scanFacts,
+        hostWindows = HostToolset.isWindows(),
+        hostMac = System.getProperty("os.name").orEmpty().contains("mac", ignoreCase = true),
         wirelessAdb = true,
+        wirelessFound = wirelessFound,
+        wirelessScanning = wirelessScanning,
         mtkClient = true,
         screenMirror = true,
+        portForward = true,
     )
 }
 

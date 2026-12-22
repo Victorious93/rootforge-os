@@ -328,7 +328,7 @@ adb push Magisk-v27.0.zip /sdcard/
 Magisk > Settings:
 - **Zygisk**: Enable
 - **Enforce DenyList**: Enable
-- **Hide Magisk app**: Recommended for banking
+- **Hide Magisk app**: removed in Magisk 31.1; uninstall the Magisk app after setup instead
 
 **Step 2: Configure DenyList**
 
@@ -462,7 +462,7 @@ Solutions:
 Solutions:
 1. Enable Zygisk
 2. Configure DenyList
-3. Hide Magisk app
+3. Uninstall the Magisk app after setup (Magisk 31.1 removed "Hide Magisk app")
 4. Install Play Integrity Fix module
 5. Clear Google Play Services
 6. Reboot
@@ -518,7 +518,7 @@ fastboot oem lock
 
 ### Security
 
-1. **Hide Magisk** for banking apps
+1. **Keep the Magisk app out of sight** for banking apps (uninstall it after setup; Magisk 31.1 removed "Hide Magisk app")
 2. **Configure DenyList** properly
 3. **Only install trusted modules**
 4. **Keep Magisk updated**

@@ -67,7 +67,7 @@ fun DevicesScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = RootGuides.columnsForWidthDp(maxWidth.value.roundToInt())
         ScreenColumn {
-            if (state.wirelessAdb) WirelessAdbCard(actions)
+            if (state.wirelessAdb) WirelessAdbCard(state, actions)
             ForgeCard("Connected phones", "USB attach plus a poll of ADB, fastboot and Qualcomm 9008. Identify is read-only.", Icons.Filled.PhoneAndroid) {
                 Text(
                     if (pc) {
@@ -109,6 +109,7 @@ fun DevicesScreen(
                 }
             }
 
+            DeviceNotFoundHelperSection(state, actions)
             if (state.targets.isEmpty()) CableSetupCard()
             NoticeCard("EDL (Qualcomm 05c6:9008) is identified only. Devices never starts a Firehose write. The MSM / EDL guide explains MSM Download Tool and links official firmware pages; this app never ships that tool or any firmware. Samsung Download Mode / Odin is explained only — RootForge does not speak Odin. Unlock, flash, recovery write and module install keep the same confirms as their own screens. ESP32 and Raspberry Pi helpers (Links) are owner unlock/flash only: a Pi is this Linux host path; an ESP32 may be a USB-serial bridge. RootForge does not bypass a screen lock or FRP.")
         }
@@ -153,6 +154,8 @@ private fun DevicePhoneCard(
             Text("Identity not read yet. Tap Identify attached, or grant USB access.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         identity?.note?.let { NoticeCard(it) }
+
+        identity?.let { UnlockCheckForIdentity(it, actions) }
 
         Text("Root plan", style = MaterialTheme.typography.titleSmall)
         card.plan.steps.forEach { step ->

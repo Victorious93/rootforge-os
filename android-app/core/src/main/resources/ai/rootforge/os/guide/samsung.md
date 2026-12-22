@@ -358,7 +358,7 @@ After setup:
 Magisk > Settings:
 - **Zygisk**: Enable (required for hiding)
 - **Enforce DenyList**: Enable
-- **Hide Magisk app**: Rename to avoid detection
+- **Hide Magisk app**: removed in Magisk 31.1; uninstall the Magisk app after setup instead
 
 **Step 2: Configure DenyList**
 
@@ -387,10 +387,10 @@ Recommended for Samsung:
 
 **Additional Steps:**
 
-1. **Hide Magisk App:**
-   - Magisk > Settings
-   - "Hide the Magisk app"
-   - Enter custom name (e.g., "Settings")
+1. **Keep the Magisk App Out of Sight:**
+   - Magisk 31.1 removed "Hide the Magisk app"
+   - Set up root and modules, then uninstall the Magisk app
+   - On Magisk 31.0 and older: Magisk > Settings > "Hide the Magisk app" and enter a custom name
 
 2. **Clear App Data:**
 
@@ -532,7 +532,7 @@ Solutions:
 Solutions:
 1. Enable Zygisk
 2. Configure DenyList properly
-3. Hide Magisk app
+3. Uninstall the Magisk app after setup (Magisk 31.1 removed "Hide Magisk app")
 4. Install Play Integrity Fix
 5. Install Shamiko module
 6. Clear Google Play Services
