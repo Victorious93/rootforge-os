@@ -127,6 +127,8 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
             }
         }
 
+        RemoteKeysCard(state, actions)
+
         AppManagerCard(state, actions)
 
         ProcessesCard(state, actions)

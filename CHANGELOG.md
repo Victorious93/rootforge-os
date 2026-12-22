@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Remote keys and text typing (2026-12-22)
+- ADB screen, phone app and desktop: **Remote keys** presses Home, Back, Recent apps, Wake, Screen off, Power, volume, Mute, Enter and Delete on the phone (`input keyevent`), and **Type it** types text into the focused field (`input text`). The text field is hidden by default and the text is never logged.
+- `:core` `RemoteKey` and `RemoteText`: printable ASCII only, no `%` or `'`, at most 500 characters, sent inside single quotes with spaces as `%s` (+3 tests). Not run on a phone or a desktop window.
+
 ### Phone properties (2026-12-21)
 - ADB screen, phone app and desktop: **Phone properties** reads `getprop`, groups the properties (build and model, boot and bootloader, security, radio and network, other) and searches them by key or value. Serial, IMEI, MEID and ICCID values are masked to their last four characters; the full list is not written to the log.
 - `:core` `PhoneProperties` (+3 tests). Not run on a phone or a desktop window.
