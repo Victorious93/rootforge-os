@@ -11,6 +11,8 @@ matrix: `docs/PLATFORM_SUPPORT.md`. Security: `docs/SECURITY_MODEL.md`. Plan:
 
 ## PROJECT STATE
 
+> **Update 2026-12-22 (remote keys):** branch `record-goldens/remote-keys`, on `main` `3ecc01b`. ADB screen **Remote keys** (phone app + desktop): `input keyevent` buttons and `input text` typing (hidden field, text never logged; ASCII only, no `%`/`'`, 500 chars). `:core` `remote/RemoteInput.kt` (+3 tests). `:core:test` **732/0** (2 skipped), `bash tests/run-tests.sh` 1113/0, `bash tests/lint.sh` clean. `:app` / `:desktop` compile in CI only. **Not run on a phone or a desktop window.**
+
 > **Update 2026-12-21 (phone properties):** branch `record-goldens/phone-properties`, on `main` `51ff475` (#144). ADB screen **Phone properties** (phone app + desktop): `getprop`, grouped and searchable, serial/IMEI/MEID/ICCID masked. `:core` `props/PhoneProperties.kt` (+3 tests). `:core:test` **727/0** (2 skipped), `bash tests/run-tests.sh` 1113/0, `bash tests/lint.sh` clean. `:app` / `:desktop` compile in CI only. **Not run on a phone or a desktop window.**
 
 > **Update 2026-12-21 (running processes):** branch `record-goldens/processes`, on `main` `adf1fb2` (#143). ADB screen **Running processes** (phone app + desktop): top 30 by memory from `ps`, Stop (force stop) on app processes. `:core` `processes/ProcessList.kt` (+3 tests). `:core:test` **724/0** (2 skipped), `bash tests/run-tests.sh` 1113/0, `bash tests/lint.sh` clean. `:app` / `:desktop` compile in CI only. **Not run on a phone or a desktop window.**
