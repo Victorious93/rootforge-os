@@ -384,7 +384,24 @@ class HostController(
         }
     }
 
-    /** The phone's system properties (`getprop`), read-only. Serial and IMEI values come back masked. */
+    /** Presses one key on the phone (`input keyevent`). */
+    suspend fun adbKey(key: ai.rootforge.os.remote.RemoteKey): Result<Unit> = operation("Press ${key.label}") {
+        log.command("adb shell ${key.command}")
+        val r = adb(listOf("shell", key.command), 15_000)
+        if (!r.ok) throw IOException(r.output.trim().ifBlank { "input keyevent failed" }.take(300))
+    }
+
+    /** Types text on the phone (`input text`). The text is not logged: it may be a password. */
+    suspend fun adbTypeText(text: String): Result<Unit> = operation("Type text") {
+        val cmd = ai.rootforge.os.remote.RemoteText.command(text)
+            ?: throw IOException(ai.rootforge.os.remote.RemoteText.problem(text) ?: "This text cannot be typed.")
+        log.command("adb shell input text (${text.length} characters, not logged)")
+        val r = adb(listOf("shell", cmd), 30_000)
+        if (!r.ok) throw IOException(r.output.trim().ifBlank { "input text failed" }.take(300))
+        log.info("Typed ${text.length} characters on the phone.")
+    }
+
+        /** The phone's system properties (`getprop`), read-only. Serial and IMEI values come back masked. */
     suspend fun adbProperties(): Result<List<ai.rootforge.os.props.PhoneProperty>> = operation("Phone properties") {
         log.command("adb shell getprop")
         val props = ai.rootforge.os.props.PhoneProperties.parse(adb(listOf("shell", ai.rootforge.os.props.PhoneProperties.COMMAND), 30_000).output)
