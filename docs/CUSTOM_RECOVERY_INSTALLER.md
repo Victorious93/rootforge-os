@@ -16,9 +16,13 @@ serve"). **Not run on a phone.** No recovery images are bundled in the APK.
    `ro.boot.serialno` when the first is blank or `unknown`), whether `su -c id`
    reports `uid=0`, A/B vs A-only, and whether `/dev/block/by-name` (or
    `bootdevice/by-name`) has `recovery` / `recovery_a` / `recovery_b`.
-   Desktop Detect asks `getprop` for those keys by name, including both serial
-   keys; a serial left off that list is null on the probe and the later
-   same-phone check refuses the dry-run and the write.
+   This-phone Detect reads `getprop` through `su`, the same dump the later
+   same-phone check uses: an app cannot read `ro.serialno` on Android 8+, so
+   an unprivileged dump would leave the probe serial null and every dry-run
+   and write would be refused. Desktop Detect asks `getprop` for those keys
+   by name, including both serial keys; a serial left off that list is null
+   on the probe and the later same-phone check refuses the dry-run and the
+   write.
 2. Lists **TWRP** from the official device list (`https://twrp.me/search.json`)
    and directory (`https://dl.twrp.me/<codename>/`), and **PitchBlack** from the
    build list its device page loads

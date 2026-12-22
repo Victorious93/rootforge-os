@@ -536,7 +536,7 @@ You can also open this screen from Dashboard **Builds for this device** → **In
 
 **Steps**
 
-1. Open **Custom Recovery** (drawer, or **Install with Custom Recovery** on the catalog card). The screen detects **this phone** (Android app) and, if connected, the **USB ADB target**. Tap **Detect** to read `ro.product.device` / `ro.build.product`, whether `su -c id` reports `uid=0`, A/B vs A-only, and whether `/dev/block/by-name` has `recovery` / `recovery_a` / `recovery_b`.
+1. Open **Custom Recovery** (drawer, or **Install with Custom Recovery** on the catalog card). The screen detects **this phone** (Android app) and, if connected, the **USB ADB target**. Tap **Detect** to read `ro.product.device` / `ro.build.product`, `ro.serialno` (through `su` on this phone, because the app itself cannot read the serial), whether `su -c id` reports `uid=0`, A/B vs A-only, and whether `/dev/block/by-name` has `recovery` / `recovery_a` / `recovery_b`.
 2. Pick **This phone** or **USB target**.
 3. Tap **Look up TWRP & PitchBlack** (or **Look up TWRP** / **Look up PitchBlack** when opened from the catalog) to list official files for that codename (https only, official hosts only). Or pick a local `.img` / `.zip` from the library.
 4. **Download** copies a listed file into the library. Before a TWRP download, the app fetches the `.md5` and `.sha256` files TWRP keeps next to the image; a mismatch with either one refuses the download, and later the write. A checksum file that is missing or not in its usual one-line form is skipped, and the log says so. The SHA-256 of the stored file is always shown. PGP is **not** verified (the app does not ship a keyring).
