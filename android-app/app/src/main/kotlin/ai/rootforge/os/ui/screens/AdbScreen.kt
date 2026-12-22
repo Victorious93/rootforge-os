@@ -118,12 +118,20 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
                 isError = backupPackage.isNotEmpty() && !ai.rootforge.os.apk.ApkBackup.isValidPackage(backupPackage),
             )
             Text(
-                "Use User apps under Shell to list package names. An app split into several APKs is saved as several files; keep them together.",
+                "Type a package name or pick one with List user apps. An app split into several APKs is saved as several files; keep them together.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             ActionButton("Back up APK", Icons.Filled.Download, enabled = ready && ai.rootforge.os.apk.ApkBackup.isValidPackage(backupPackage)) {
                 actions.adbBackupApk(backupPackage)
+            }
+            UserAppPicker(ready, actions, onPick = { backupPackage = it }) { all ->
+                ActionButton("Back up all ${all.size} user apps", Icons.Filled.Download, enabled = ready) { actions.adbBackupAllApks(all) }
+                Text(
+                    "Saves every user app's APK files into the library, one app at a time. Large apps take space; app data is not included.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 

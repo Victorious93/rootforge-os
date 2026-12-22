@@ -104,6 +104,21 @@ class DesktopActions(
         scope.launch { controller.adbListDir(path).onSuccess { then(it) } }
     }
     override fun adbBackupApk(packageName: String) { scope.launch { controller.adbBackupApk(packageName) } }
+    override fun adbUserApps(then: (List<String>) -> Unit) {
+        scope.launch { controller.adbListPackages(thirdPartyOnly = true).onSuccess { then(ai.rootforge.os.apps.UserApps.parse(it)) } }
+    }
+    override fun adbBackupAllApks(packages: List<String>) {
+        scope.launch {
+            // One app at a time on the same connection; a failed app is logged and the rest go on.
+            var saved = 0
+            val failed = mutableListOf<String>()
+            for (pkg in packages) {
+                controller.adbBackupApk(pkg).onSuccess { saved++ }.onFailure { failed += pkg }
+            }
+            log.info("Backed up $saved of ${packages.size} apps into the library.")
+            if (failed.isNotEmpty()) log.warn("Not backed up: ${failed.joinToString(", ")}")
+        }
+    }
     override fun adbSideload(file: LibraryFile) { scope.launch { controller.adbSideload(file) } }
     override fun startLogcat(filter: String) = controller.startLogcat(filter)
     override fun stopLogcat() = controller.stopLogcat()
