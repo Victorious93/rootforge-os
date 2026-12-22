@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Network check-up (2026-12-22)
+- ADB screen, phone app and desktop: **Network check-up** shows the phone's addresses and Wi-Fi link (network name, signal, speed, band, standard) and tests the internet from the phone (ping 1.1.1.1, then dns.google for name lookup). It warns about no connection, a DNS problem or a weak signal. BSSID and MAC are not shown.
+- `:core` `NetworkCheckup` parses `ip -o addr`, the `mWifiInfo` line of `dumpsys wifi` and `ping` output (+3 tests). Not run on a phone or a desktop window.
+
 ### Remote keys and text typing (2026-12-22)
 - ADB screen, phone app and desktop: **Remote keys** presses Home, Back, Recent apps, Wake, Screen off, Power, volume, Mute, Enter and Delete on the phone (`input keyevent`), and **Type it** types text into the focused field (`input text`). The text field is hidden by default and the text is never logged.
 - `:core` `RemoteKey` and `RemoteText`: printable ASCII only, no `%` or `'`, at most 500 characters, sent inside single quotes with spaces as `%s` (+3 tests). Not run on a phone or a desktop window.
