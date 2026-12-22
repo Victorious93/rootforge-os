@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Pick an app from a list, and back up all apps (2026-12-22)
+- ADB screen, phone app and desktop: **List user apps** in the App manager and Back up an app cards lists the phone's user apps with a search box; **Use** fills in the package name (App manager also shows its details at once). Back up an app gains **Back up all N user apps**, which saves every user app's APK files into the library one app at a time and reports how many were saved and which were not.
+- `:core` `UserApps` (+1 test). Not run on a phone or a desktop window.
+
 ### Network check-up (2026-12-22)
 - ADB screen, phone app and desktop: **Network check-up** shows the phone's addresses and Wi-Fi link (network name, signal, speed, band, standard) and tests the internet from the phone (ping 1.1.1.1, then dns.google for name lookup). It warns about no connection, a DNS problem or a weak signal. BSSID and MAC are not shown.
 - `:core` `NetworkCheckup` parses `ip -o addr`, the `mWifiInfo` line of `dumpsys wifi` and `ping` output (+3 tests). Not run on a phone or a desktop window.

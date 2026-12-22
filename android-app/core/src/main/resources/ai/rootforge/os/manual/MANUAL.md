@@ -345,7 +345,7 @@ Needs the target in Android with USB debugging on, or in recovery sideload mode.
 
 **Remote keys** presses buttons on the connected phone (Home, Back, Recent apps, Wake, Screen off, Power, volume, Mute, Enter, Delete) with `input keyevent`. Below them, type text and tap **Type it** to type it into whatever field has focus on the phone, such as a long Wi-Fi password. The text is hidden while you type it (**Show text** reveals it) and is not written to RootForge's log. Android's `input text` types plain ASCII only, so accents, emoji, line breaks, `%` and `'` are refused, and at most 500 characters go at a time.
 
-On the ADB screen, **App manager** looks at one app on the connected phone. Type its package name (**User apps** under Shell lists them) and tap **Show details** to see its version, target SDK, install and update dates, who installed it, whether it is disabled or stopped, and its permissions, read from `dumpsys package` for the phone's main user. **Open** starts the app. **Force stop** stops it until it is opened again. **Grant** and **Revoke** change one runtime permission (camera, location, notifications and the like) after you confirm; you can change it back the same way or in the phone's app settings. Permissions granted at install time cannot be changed here. **Clear data** runs `pm clear`, which deletes the app's files, accounts and settings for good while keeping it installed, so it asks you to type `CLEAR DATA` first.
+On the ADB screen, **App manager** looks at one app on the connected phone. Type its package name, or tap **List user apps**, search and tap **Use** next to it, and tap **Show details** to see its version, target SDK, install and update dates, who installed it, whether it is disabled or stopped, and its permissions, read from `dumpsys package` for the phone's main user. **Open** starts the app. **Force stop** stops it until it is opened again. **Grant** and **Revoke** change one runtime permission (camera, location, notifications and the like) after you confirm; you can change it back the same way or in the phone's app settings. Permissions granted at install time cannot be changed here. **Clear data** runs `pm clear`, which deletes the app's files, accounts and settings for good while keeping it installed, so it asks you to type `CLEAR DATA` first.
 
 **Running processes** → **Show processes** reads the phone's process list with `ps` and shows the 30 using the most memory, with their CPU use where the phone reports it. A process that belongs to an app has a **Stop** button, which force-stops that app until it is opened again; system processes have none. It only reads otherwise.
 
@@ -374,9 +374,11 @@ On the desktop client, the ADB screen has **Port forwarding**. Type a port for t
 
 **Back up an app's APK**
 
-1. Under **Shell**, tap **User apps** to see package names.
-2. Type the package name in **Back up an app** and tap **Back up APK**.
+1. In **Back up an app**, tap **List user apps**, search, and tap **Use** next to the app (or type its package name).
+2. Tap **Back up APK**.
 3. RootForge runs `pm path` and pulls each APK into the library: `<package>.apk`, plus one file per split for apps that ship in parts. Keep split files together, because installing the app again needs all of them. App data and settings are not included, and nothing changes on the target.
+
+To back up every user app at once, tap **List user apps**, then **Back up all N user apps**. RootForge backs them up one at a time and says at the end how many were saved and which, if any, were not. Large apps take space in the library.
 
 **Sideload a zip**
 
