@@ -52,6 +52,10 @@ fun AppManagerCard(state: AppUiState, actions: AppActions) {
             isError = pkg.isNotEmpty() && !valid,
         )
         ActionButton("Show details", Icons.Filled.Apps, enabled = ready && valid) { refresh() }
+        UserAppPicker(ready, actions, onPick = { picked ->
+            pkg = picked
+            actions.adbAppDetails(picked) { details = it; looked = true }
+        })
         if (looked && details == null) {
             Text("That app is not installed on the phone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
