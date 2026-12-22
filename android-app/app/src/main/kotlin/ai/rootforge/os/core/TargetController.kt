@@ -659,7 +659,16 @@ class TargetController(
         list
     }
 
-    /** Battery and storage of the connected phone, read-only. */
+    /** Addresses, Wi-Fi link and an internet and name-lookup test, run on the phone. Read-only. */
+    suspend fun adbNetwork(): Result<ai.rootforge.os.network.NetworkReport> = operation("Network check-up") {
+        log.command("adb shell ip -o addr; dumpsys wifi | grep mWifiInfo; ping -c 3 1.1.1.1; ping -c 1 dns.google")
+        val report = ai.rootforge.os.network.NetworkCheckup.parse(requireAdb().shell(ai.rootforge.os.network.NetworkCheckup.COMMAND, timeoutMs = 30_000).output)
+        report.rows().forEach { (k, v) -> log.out("$k: $v") }
+        report.warnings().forEach { log.warn(it) }
+        report
+    }
+
+        /** Battery and storage of the connected phone, read-only. */
     suspend fun adbHealth(): Result<ai.rootforge.os.health.HealthReport> = operation("Phone health") {
         log.command("adb shell dumpsys battery; df -k /data /sdcard")
         val report = ai.rootforge.os.health.PhoneHealth.parse(requireAdb().shell(ai.rootforge.os.health.PhoneHealth.COMMAND, timeoutMs = 30_000).output)
