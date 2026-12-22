@@ -133,6 +133,8 @@ interface AppActions {
     fun adbListDir(path: String, then: (List<ai.rootforge.os.files.RemoteEntry>) -> Unit)
     /** Copies an installed app's APK files (base and splits) from the target into the library. */
     fun adbBackupApk(packageName: String)
+    fun adbUserApps(then: (List<String>) -> Unit)
+    fun adbBackupAllApks(packages: List<String>)
     fun adbSideload(file: LibraryFile)
     fun startLogcat(filter: String)
     fun stopLogcat()
@@ -341,6 +343,8 @@ object NoopActions : AppActions {
     override fun adbPull(remotePath: String, saveAs: String) = Unit
     override fun adbListDir(path: String, then: (List<ai.rootforge.os.files.RemoteEntry>) -> Unit) = Unit
     override fun adbBackupApk(packageName: String) = Unit
+    override fun adbUserApps(then: (List<String>) -> Unit) = Unit
+    override fun adbBackupAllApks(packages: List<String>) = Unit
     override fun adbSideload(file: LibraryFile) = Unit
     override fun startLogcat(filter: String) = Unit
     override fun stopLogcat() = Unit
