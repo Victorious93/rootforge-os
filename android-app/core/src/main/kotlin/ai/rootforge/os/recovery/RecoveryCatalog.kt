@@ -59,6 +59,29 @@ object RecoveryChecksum {
     }
 
     fun parseSha256(text: String): String? = SHA_HEX.find(text)?.groupValues?.get(1)?.lowercase()
+
+    private const val PUBLISHED_MAX_CHARS = 512
+    private val BSD_LINE = Regex("""^(?:MD5|SHA256|SHA2-256)\s*\(([^)]+)\)\s*=\s*([0-9a-fA-F]+)$""", RegexOption.IGNORE_CASE)
+    private val GNU_LINE = Regex("""^([0-9a-fA-F]+)(?:\s+\*?(\S+))?$""")
+
+    /**
+     * A published checksum file for [filename], held to its own format: one line, `hex`, `hex  name`,
+     * `hex *name` or `MD5 (name) = hex`, with [hexLength] hex digits. Anything else (an HTML page the host sent
+     * back, a list of several files, a file named for another image) gives null rather than a digest that was
+     * never published for this file.
+     */
+    fun publishedDigest(text: String, filename: String, hexLength: Int): String? {
+        if (text.length > PUBLISHED_MAX_CHARS || '<' in text) return null
+        val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.size != 1) return null
+        val line = lines[0]
+        val (hex, named) = BSD_LINE.matchEntire(line)?.let { it.groupValues[2] to it.groupValues[1] }
+            ?: GNU_LINE.matchEntire(line)?.let { it.groupValues[1] to it.groupValues[2] }
+            ?: return null
+        if (hex.length != hexLength) return null
+        if (named.isNotEmpty() && named.trim().substringAfterLast('/') != filename) return null
+        return hex.lowercase()
+    }
 }
 
 @Serializable
@@ -204,6 +227,25 @@ class RecoveryCatalogClient(
     private val pbrpDeviceDirs: List<String> by lazy {
         val html = runCatching { fetchText("$PBRP_SITE/", null) }.getOrNull().orEmpty()
         hrefs(html).mapNotNull { PBRP_DEVICE_DIR.matchEntire(it)?.groupValues?.get(1) }.distinct()
+    }
+
+    /**
+     * TWRP keeps `<file>.md5` and `<file>.sha256` next to every image, but only the file's own page links them, so
+     * the directory listing [parseTwrpDirectory] reads cannot see them. This fetches them for the one offer a person
+     * is about to download, with the file's page as Referer (the host answers other requests with that page's HTML).
+     * A checksum that is missing, unreadable or not in its own format is left out: the download still gets its
+     * image-or-zip check, and SHA-256 is still shown. Other projects, and digests already known, are returned as is.
+     */
+    fun withPublishedChecksums(offer: RecoveryOffer): RecoveryOffer {
+        if (offer.project != RecoveryProject.TWRP) return offer
+        val url = offer.safeDownloadUrl() ?: return offer
+        fun published(suffix: String, hexLength: Int): String? =
+            runCatching { fetchText("$url$suffix", offer.referer) }.getOrNull()
+                ?.let { RecoveryChecksum.publishedDigest(it, offer.filename, hexLength) }
+        return offer.copy(
+            md5 = offer.md5 ?: published(".md5", 32),
+            sha256 = offer.sha256 ?: published(".sha256", 64),
+        )
     }
 
     fun matchTwrpSearch(searchJson: String, codenames: List<String>): List<TwrpMatch> {

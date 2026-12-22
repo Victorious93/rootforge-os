@@ -100,6 +100,10 @@ class DesktopActions(
     override fun adbInstall(file: LibraryFile) { scope.launch { controller.adbInstall(file) } }
     override fun adbPush(file: LibraryFile, remotePath: String) { scope.launch { controller.adbPush(file, remotePath) } }
     override fun adbPull(remotePath: String, saveAs: String) { scope.launch { controller.adbPull(remotePath, saveAs) } }
+    override fun adbListDir(path: String, then: (List<ai.rootforge.os.files.RemoteEntry>) -> Unit) {
+        scope.launch { controller.adbListDir(path).onSuccess { then(it) } }
+    }
+    override fun adbBackupApk(packageName: String) { scope.launch { controller.adbBackupApk(packageName) } }
     override fun adbSideload(file: LibraryFile) { scope.launch { controller.adbSideload(file) } }
     override fun startLogcat(filter: String) = controller.startLogcat(filter)
     override fun stopLogcat() = controller.stopLogcat()
@@ -135,6 +139,115 @@ class DesktopActions(
         }
     }
 
+    override fun oneTapRootProbe(then: (ai.rootforge.os.root.RootDeviceProbe, ai.rootforge.os.root.RootRecommendation, ai.rootforge.os.root.RootBackupRecord?) -> Unit) {
+        scope.launch { controller.oneTapRootProbe().onSuccess { (p, r, b) -> then(p, r, b) } }
+    }
+
+    override fun oneTapRootReadStock(probe: ai.rootforge.os.root.RootDeviceProbe, partition: String, then: (LibraryFile) -> Unit) {
+        scope.launch { controller.oneTapRootReadStock(probe, partition).onSuccess { then(it) } }
+    }
+
+    override fun oneTapRootBackupAndStage(probe: ai.rootforge.os.root.RootDeviceProbe, stockImage: LibraryFile, manager: RootManager, partition: String, then: (ai.rootforge.os.root.RootBackupRecord) -> Unit) {
+        scope.launch { controller.oneTapRootBackupAndStage(probe, stockImage, manager, partition).onSuccess { then(it) } }
+    }
+
+    override fun oneTapRootPullPatched(probe: ai.rootforge.os.root.RootDeviceProbe, manager: RootManager, backup: ai.rootforge.os.root.RootBackupRecord, then: (LibraryFile, ai.rootforge.os.root.RootBackupRecord) -> Unit) {
+        scope.launch { controller.oneTapRootPullPatched(probe, manager, backup).onSuccess { (f, b) -> then(f, b) } }
+    }
+
+    override fun oneTapRootBootOnce(probe: ai.rootforge.os.root.RootDeviceProbe, patchedImage: LibraryFile, partition: String) {
+        scope.launch { controller.oneTapRootBootOnce(probe, patchedImage, partition) }
+    }
+
+    override fun oneTapRootFlash(probe: ai.rootforge.os.root.RootDeviceProbe, backup: ai.rootforge.os.root.RootBackupRecord, patchedImage: LibraryFile, partition: String, manager: RootManager) {
+        scope.launch { controller.oneTapRootFlash(probe, backup, patchedImage, partition, manager) }
+    }
+
+    override fun oneTapRootVerify(manager: RootManager, then: (ai.rootforge.os.root.RootVerifyResult) -> Unit) {
+        scope.launch { controller.oneTapRootVerify(manager).onSuccess { then(it) } }
+    }
+
+    override fun oneTapRootUndo(probe: ai.rootforge.os.root.RootDeviceProbe?, backup: ai.rootforge.os.root.RootBackupRecord) {
+        scope.launch { controller.oneTapRootUndo(probe, backup) }
+    }
+    override fun rescueCheck(then: (ai.rootforge.os.rescue.RescueDetection, List<ai.rootforge.os.rescue.RescueBackup>) -> Unit) {
+        scope.launch { controller.rescueCheck().onSuccess { (d, b) -> then(d, b) } }
+    }
+
+    override fun rescueFixModules(fix: ai.rootforge.os.rescue.ModuleFix) {
+        scope.launch { controller.rescueFixModules(fix) }
+    }
+
+    override fun rescueRestore(fileName: String) {
+        scope.launch { controller.rescueRestore(fileName) }
+    }
+
+    override fun rescueSwitchSlot() {
+        scope.launch { controller.rescueSwitchSlot() }
+    }
+
+    override fun factoryCheckPhone(then: (ai.rootforge.os.factory.FactoryPhoneCheck) -> Unit) {
+        scope.launch { controller.factoryCheckPhone().onSuccess { then(it) } }
+    }
+
+    override fun factoryPrepare(zip: LibraryFile, sha256: String, expectedCodename: String?, then: (ai.rootforge.os.factory.FactoryPrepareResult) -> Unit) {
+        scope.launch { controller.factoryPrepare(zip, sha256, expectedCodename).onSuccess { then(it) }.onFailure { then(ai.rootforge.os.factory.FactoryPrepareResult.Failed(it.message ?: "Could not check the factory image.")) } }
+    }
+
+    override fun factoryPlan(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        phone: ai.rootforge.os.factory.FactoryPhoneCheck?,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+    ): ai.rootforge.os.factory.FactoryFlashPlan = controller.factoryPlan(image, phone, mode)
+
+    override fun factoryFlash(
+        image: ai.rootforge.os.factory.PreparedFactoryImage,
+        mode: ai.rootforge.os.factory.FactoryDataMode,
+        then: (ai.rootforge.os.factory.FactoryFlashOutcome) -> Unit,
+    ) {
+        scope.launch {
+            controller.factoryFlash(image, mode)
+                .onSuccess { then(it) }
+                .onFailure { then(ai.rootforge.os.factory.FactoryFlashOutcome.Refused(it.message ?: "Factory image flash failed.")) }
+        }
+    }
+
+    override val factoryUsesHostFastboot: Boolean get() = true
+
+
+    override fun pixelVerifyFactoryZip(zip: LibraryFile, sha256: String, then: (ai.rootforge.os.core.DigestCheck) -> Unit) {
+        scope.launch {
+            val check = withContext(Dispatchers.IO) { ai.rootforge.os.root.PixelFirmwareHelper.verifyFactoryZip(zip.file, sha256) }
+            if (check.ok) log.info("Pixel factory image ${zip.name}: ${check.message}") else log.error("Pixel factory image ${zip.name}: ${check.message}")
+            then(check)
+        }
+    }
+
+    override fun pixelExtractStock(
+        zip: LibraryFile,
+        sha256: String,
+        partition: String,
+        expectedCodename: String?,
+        expectedBuildId: String?,
+        then: (ai.rootforge.os.root.PixelExtractResult) -> Unit,
+    ) {
+        scope.launch {
+            val libDir = zip.file.parentFile ?: controller.library.fileFor("x").parentFile!!
+            val result = withContext(Dispatchers.IO) {
+                ai.rootforge.os.root.PixelFirmwareHelper.extractStockImage(zip.file, sha256, libDir, partition, expectedCodename, expectedBuildId)
+            }
+            when (result) {
+                is ai.rootforge.os.root.PixelExtractResult.Ok -> {
+                    controller.library.refresh()
+                    log.info("Pixel helper: took ${result.partition}.img (build ${result.buildId}) from ${zip.name}; saved as ${result.image.name}, SHA-256 ${result.sha256.take(16)}...")
+                    result.warnings.forEach { log.warn(it) }
+                }
+                is ai.rootforge.os.root.PixelExtractResult.Failed -> log.error("Pixel helper: ${result.reason}")
+            }
+            then(result)
+        }
+    }
+
     override fun buildModule(spec: ModuleSpec, then: (BuiltModule) -> Unit) {
         scope.launch { controller.buildModule(spec).onSuccess { then(it) } }
     }
@@ -166,7 +279,7 @@ class DesktopActions(
         }
     }
 
-    override fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile) -> Unit) {
+    override fun downloadOfficialRecovery(offer: RecoveryOffer, then: (LibraryFile, RecoveryOffer) -> Unit) {
         val url = offer.safeDownloadUrl() ?: run {
             log.error("Refusing a non-https or off-host download: ${offer.downloadUrl}")
             return
@@ -175,21 +288,32 @@ class DesktopActions(
             log.info("Downloading ${offer.filename} from ${java.net.URI(url).host}")
             runCatching {
                 withContext(Dispatchers.IO) {
+                    val checked = RecoveryCatalogClient().withPublishedChecksums(offer)
+                    logPublishedChecksums(checked)
                     val dest = controller.library.fileFor(Library.sanitize(offer.filename))
                     RecoveryFetcher.downloadChecked(
                         url,
                         dest,
-                        referer = offer.referer,
-                        md5 = offer.md5,
-                        sha256 = offer.sha256,
-                        label = offer.filename,
+                        referer = checked.referer,
+                        md5 = checked.md5,
+                        sha256 = checked.sha256,
+                        label = checked.filename,
                     )
                     controller.library.refresh()
                     val stored = controller.library.get(dest.name) ?: error("Download was not stored.")
                     log.info("Saved ${stored.name} (SHA-256 ${FileDigest.sha256Hex(stored.file)})")
-                    stored
+                    stored to checked
                 }
-            }.onSuccess { then(it) }.onFailure { log.error("Download failed: ${it.message}") }
+            }.onSuccess { (stored, checked) -> then(stored, checked) }.onFailure { log.error("Download failed: ${it.message}") }
+        }
+    }
+
+    private fun logPublishedChecksums(offer: RecoveryOffer) {
+        val found = listOfNotNull(offer.md5?.let { "MD5" }, offer.sha256?.let { "SHA-256" })
+        if (found.isEmpty()) {
+            log.info("No published checksum found for ${offer.filename}; it is still checked for being an image or zip.")
+        } else {
+            log.info("Checking ${offer.filename} against its published ${found.joinToString(" and ")}.")
         }
     }
 
@@ -207,12 +331,48 @@ class DesktopActions(
 
     override fun wirelessPair(address: String, code: String) { scope.launch { controller.wirelessPair(address, code) } }
     override fun wirelessConnect(address: String) { scope.launch { controller.wirelessConnect(address) } }
+    override fun wirelessScan() { scope.launch { controller.wirelessScan() } }
+    override fun portForwardAdd(reverse: Boolean, local: String, remote: String, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) {
+        scope.launch { controller.portForwardAdd(reverse, local, remote); controller.portForwardList().onSuccess { then(it) } }
+    }
+    override fun portForwardList(then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) { scope.launch { controller.portForwardList().onSuccess { then(it) } } }
+    override fun portForwardRemove(rule: ai.rootforge.os.forward.ForwardRule, then: (List<ai.rootforge.os.forward.ForwardRule>) -> Unit) {
+        scope.launch { controller.portForwardRemove(rule); controller.portForwardList().onSuccess { then(it) } }
+    }
     override fun mtkPrintGpt(then: (List<String>) -> Unit) { scope.launch { controller.mtkPrintGpt().onSuccess { then(it) } } }
     override fun mtkBackupPartition(partition: String) { scope.launch { controller.mtkBackupPartition(partition) } }
     override fun scanUsb() = controller.scanUsb()
     override fun adbDeviceCheck() { scope.launch { controller.adbDeviceCheck() } }
     override fun adbListPackages(thirdPartyOnly: Boolean) { scope.launch { controller.adbListPackages(thirdPartyOnly) } }
     override fun adbScreenInfo() { scope.launch { controller.adbScreenInfo() } }
+    override fun multiPhoneCheckup(includeThisPhone: Boolean, then: (ai.rootforge.os.checkup.MultiPhoneReport) -> Unit) {
+        scope.launch { controller.multiPhoneCheckup().onSuccess { then(it) } }
+    }
+
+    override fun saveCheckupReport(report: ai.rootforge.os.checkup.MultiPhoneReport, csv: Boolean, then: (LibraryFile) -> Unit) {
+        scope.launch { controller.saveCheckupReport(report, csv).onSuccess { then(it) } }
+    }
+
+    override fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit) { scope.launch { controller.adbHealth().onSuccess { then(it) } } }
+    override fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit) {
+        scope.launch { controller.adbAppDetails(packageName).onSuccess { then(it) } }
+    }
+    override fun adbProperties(then: (List<ai.rootforge.os.props.PhoneProperty>) -> Unit) {
+        scope.launch { controller.adbProperties().onSuccess { then(it) } }
+    }
+    override fun adbProcesses(then: (List<ai.rootforge.os.processes.RunningProcess>) -> Unit) {
+        scope.launch { controller.adbProcesses().onSuccess { then(it) } }
+    }
+    override fun adbAppAction(action: ai.rootforge.os.apps.AppAction, then: (Boolean) -> Unit) {
+        scope.launch { controller.adbAppAction(action).onSuccess { then(it) } }
+    }
+    override fun integrityCheckup(thisPhone: Boolean, then: (ai.rootforge.os.integrity.IntegrityCheckup) -> Unit) {
+        if (thisPhone) {
+            log.info("On the computer, connect the phone over ADB and use Check connected phone.")
+            return
+        }
+        scope.launch { controller.adbIntegrityCheckup().onSuccess { then(it) } }
+    }
     override fun adbScreenshot() { scope.launch { controller.adbScreenshot() } }
     override fun fastbootPartitionInfo() { scope.launch { controller.fastbootPartitionInfo() } }
     override fun inspectLibraryFile(file: LibraryFile): FileInspection = controller.inspectLibraryFile(file)

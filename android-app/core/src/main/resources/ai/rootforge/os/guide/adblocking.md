@@ -101,7 +101,7 @@ adb install adaway.apk
 
 ### ⚙️ **Initial Setup**
 
-1. **Launch AdAway** and grant root permissions when prompted
+1. **Launch AdAway** and allow root for it: on Magisk 31.1 and later, grant it ahead of time in the Magisk app's Superuser tab; older Magisk, KernelSU and APatch ask with a prompt
 2. **Choose blocking method**:
    - **Root method** (Recommended): Modifies system hosts file
    - **VPN method**: For non-rooted devices (not needed for rooted)

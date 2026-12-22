@@ -34,7 +34,7 @@ App Manager includes a built-in debloater that uses the comprehensive [Android D
 
 #### For Root Users
 1. Install App Manager from [F-Droid](https://f-droid.org/packages/io.github.muntashirakon.AppManager) or [GitHub](https://github.com/MuntashirAkon/AppManager/releases)
-2. Grant root permission when prompted
+2. Allow root for App Manager: on Magisk 31.1 and later, grant it ahead of time in the Magisk app's Superuser tab; older Magisk, KernelSU and APatch ask with a prompt
 3. Open App Manager - it will automatically detect root access
 
 #### For ADB Users

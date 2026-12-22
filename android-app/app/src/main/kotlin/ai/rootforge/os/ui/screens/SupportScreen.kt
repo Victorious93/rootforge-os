@@ -60,6 +60,8 @@ fun SupportScreen(state: AppUiState, actions: AppActions) {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search maker, model or codename") }, singleLine = true)
         }
 
+        UnlockLookupCard(actions)
+
         val brandRows = SupportMatrix.filterBrands(brands, query).sortedByDescending { it.brand.id in attachedBrandIds }
         ForgeCard("Makers", "${brandRows.size} of ${brands.size}") {
             brandRows.forEachIndexed { i, row ->
