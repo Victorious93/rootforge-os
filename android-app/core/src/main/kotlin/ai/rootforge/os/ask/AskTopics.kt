@@ -127,7 +127,7 @@ object AskTopics {
             id = "check-root",
             title = "Is my phone rooted?",
             keywords = listOf("am i rooted", "is it rooted", "check root", "su not found", "root access", "verify root", "rooted yet", "uid=0"),
-            answer = "Run `su -c id` from an adb shell. The phone's root manager will ask to grant the shell; once granted, the output should contain uid=0. " +
+            answer = "Run `su -c id` from an adb shell. The shell needs root permission first. Magisk 31.1 and later no longer shows a pop-up request, so allow \"Shell\" ahead of time in the Magisk app's Superuser tab; older Magisk, KernelSU and APatch ask with a prompt. Once allowed, the output should contain uid=0. " +
                 "`su: inaccessible or not found` means no su binary is available to the shell. " +
                 "A root manager app being installed does not by itself prove the phone is rooted.",
             commands = listOf("adb shell", "su -c id"),

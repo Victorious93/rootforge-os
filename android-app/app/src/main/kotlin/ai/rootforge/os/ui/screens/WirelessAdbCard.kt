@@ -2,15 +2,19 @@
 package ai.rootforge.os.ui.screens
 
 import ai.rootforge.os.adbwifi.WirelessAdb
+import ai.rootforge.os.adbwifi.WirelessServiceKind
 import ai.rootforge.os.ui.ActionButton
 import ai.rootforge.os.ui.ActionKind
 import ai.rootforge.os.ui.AppActions
+import ai.rootforge.os.ui.AppUiState
 import ai.rootforge.os.ui.ForgeCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -28,7 +32,7 @@ import androidx.compose.ui.unit.dp
 
 /** Android 11+ Wireless debugging: the desktop uses the host's adb, the phone app its own TLS client. */
 @Composable
-fun WirelessAdbCard(actions: AppActions) {
+fun WirelessAdbCard(state: AppUiState, actions: AppActions) {
     var pairAddress by rememberSaveable { mutableStateOf("") }
     var connectAddress by rememberSaveable { mutableStateOf("") }
     // The code is single-use and never saved.
@@ -40,6 +44,20 @@ fun WirelessAdbCard(actions: AppActions) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        ActionButton(
+            if (state.wirelessScanning) "Looking..." else "Find phones",
+            Icons.Filled.Search,
+            ActionKind.Outline,
+            enabled = !state.wirelessScanning,
+        ) { actions.wirelessScan() }
+        for (service in state.wirelessFound) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${service.kind.label} · ${service.address}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                ActionButton("Use") {
+                    if (service.kind == WirelessServiceKind.PAIRING) pairAddress = service.address else connectAddress = service.address
+                }
+            }
+        }
         OutlinedTextField(
             pairAddress, { pairAddress = it.trim() }, Modifier.fillMaxWidth(),
             label = { Text("Pairing address (IP:port)") }, singleLine = true,

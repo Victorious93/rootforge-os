@@ -409,7 +409,7 @@ Modern devices use A/B (seamless) update system:
 1. **Configure root hiding properly:**
    - Enable Zygisk in Magisk
    - Add banking apps to DenyList
-   - Hide Magisk app (rename it)
+   - Keep the Magisk app out of sight: uninstall it after setup (Magisk 31.1 removed renaming/hiding it)
    - Install [Play Integrity Fix modules](https://awesome-android-root.zhoe.org/apps-and-modules/root-management#root-hiding-play-integrity)
 
 2. **Clear app data:**
@@ -521,7 +521,7 @@ Modern devices use A/B (seamless) update system:
    - Should show `uid=0(root)`
 
 2. **Configure root manager:**
-   - Set default grant behavior (prompt/deny)
+   - Allow root for each app: on Magisk 31.1 and later in the Superuser tab ahead of time (the prompt and its default-response setting were removed); older managers can ask with a prompt
    - Enable Zygisk if using Magisk
    - Configure DenyList for sensitive apps
 

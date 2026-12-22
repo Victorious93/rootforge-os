@@ -247,7 +247,7 @@ fastboot boot magisk_patched_*.img  # Temporary boot
 ### Essential Magisk Configuration
 
 **Settings:**
-- ✅ **Hide Magisk app** - For banking apps
+- ✅ **Hide Magisk app** - removed in Magisk 31.1; uninstall the Magisk app after setup instead
 - ✅ **Zygisk** - Enable for modules
 - ✅ **Enforce DenyList** - Root hiding
 
@@ -302,7 +302,7 @@ fastboot reboot
 1. Enable Zygisk
 2. Configure DenyList
 3. Install Play Integrity Fix (PIF)
-4. Hide Magisk app
+4. Uninstall the Magisk app after setup (Magisk 31.1 removed "Hide Magisk app")
 5. Clear Google Play Services data
 
 ### Lost Root After OTA
