@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Custom Recovery zip download no longer stores an HTML page (2026-12-23)
+- `RecoveryFetcher.downloadChecked` counted a body as a zip when the library name ended in `.zip`. PitchBlack and TWRP installer zips use that name and often have no published checksum, and dl.twrp.me returns the file's HTML page (HTTP 200) when the Referer is missing. That page passed the check and replaced the good zip already in the library.
+- The body is now accepted only when its leading bytes are `ANDROID!` or a zip local-file header (`PK\x03\x04`); the name is not evidence. `RecoveryPlanner.isAndroidImage` / `isZipLocalHeader` (+1 test). Fix first written by the Cursor bot in #100 (Oct 29), ported onto current main. Not run on a phone or a desktop window.
+
 ### Pick an app from a list, and back up all apps (2026-12-22)
 - ADB screen, phone app and desktop: **List user apps** in the App manager and Back up an app cards lists the phone's user apps with a search box; **Use** fills in the package name (App manager also shows its details at once). Back up an app gains **Back up all N user apps**, which saves every user app's APK files into the library one app at a time and reports how many were saved and which were not.
 - `:core` `UserApps` (+1 test). Not run on a phone or a desktop window.
