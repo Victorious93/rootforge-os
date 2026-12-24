@@ -4336,6 +4336,26 @@ assert_eq "a clean zip target still exits 0" "$RC" "0"
 assert_contains "a clean zip target passes" "$OUT" "PASS"
 
 new_sandbox
+# Regression: a zip target was unzipped with no checks first, so a zip bomb
+# or a corrupt archive was expanded before anything was linted. The zip must
+# pass `rootforge module inspect` (bounded, read-only) before extraction.
+python3 - "$SANDBOX/evil.zip" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("module.prop", "id=evil\nname=E\nversion=1\nversionCode=1\nauthor=a\ndescription=d\n")
+    z.writestr("../escape.sh", "echo hi\n")
+PY
+run_script bash "$BIN_DIR/lint_module.sh" "$SANDBOX/evil.zip"
+assert_eq "a zip with a '..' entry fails lint" "$RC" "1"
+assert_contains "the inspect blocker is reported" "$OUT" "inspect: '../escape.sh'"
+assert_contains "a refused zip is not extracted" "$OUT" "zip not extracted"
+printf '<html>not a zip</html>' > "$SANDBOX/page.zip"
+run_script bash "$BIN_DIR/lint_module.sh" "$SANDBOX/page.zip"
+assert_eq "an HTML page saved as .zip fails lint" "$RC" "1"
+assert_contains "a non-zip is refused by inspect" "$OUT" "rootforge module inspect refused this zip"
+assert_not_contains "a refused zip is never content-linted" "$OUT" "module.prop: id="
+
+new_sandbox
 MOD="$SANDBOX/mod"
 mkdir -p "$MOD"
 printf 'id=incomplete\n' > "$MOD/module.prop"
