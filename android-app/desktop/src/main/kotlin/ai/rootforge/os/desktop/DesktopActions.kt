@@ -378,6 +378,12 @@ class DesktopActions(
     override fun adbStorage(then: (ai.rootforge.os.storage.StorageReport) -> Unit) {
         scope.launch { controller.adbStorage().onSuccess { then(it) } }
     }
+    override fun adbDisplay(then: (ai.rootforge.os.display.DisplayState) -> Unit) {
+        scope.launch { controller.adbDisplay().onSuccess { then(it) } }
+    }
+    override fun adbDisplayAction(action: ai.rootforge.os.display.DisplayAction, then: (ai.rootforge.os.display.DisplayState) -> Unit) {
+        scope.launch { controller.adbDisplayAction(action).onSuccess { then(it) } }
+    }
     override fun adbCrashes(then: (List<ai.rootforge.os.crash.CrashGroup>) -> Unit) {
         scope.launch { controller.adbCrashes().onSuccess { then(it) } }
     }

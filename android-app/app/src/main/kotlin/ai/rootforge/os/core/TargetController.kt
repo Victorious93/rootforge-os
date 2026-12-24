@@ -704,6 +704,26 @@ class TargetController(
         LibraryFile(dest.name, dest)
     }
 
+    /** Screen size, density, animation speed and stay-awake, read-only. */
+    suspend fun adbDisplay(): Result<ai.rootforge.os.display.DisplayState> = operation("Display settings") {
+        log.command("adb shell wm size; wm density; settings get global *_animation_scale; stay_on_while_plugged_in")
+        val s = ai.rootforge.os.display.DisplayTweaks.parse(requireAdb().shell(ai.rootforge.os.display.DisplayTweaks.COMMAND, timeoutMs = 30_000).output)
+        s.rows().forEach { (k, v) -> log.out("$k: $v") }
+        s
+    }
+
+    /** Applies one display tweak, then reads the settings back. Each tweak can be reset from the same card. */
+    suspend fun adbDisplayAction(action: ai.rootforge.os.display.DisplayAction): Result<ai.rootforge.os.display.DisplayState> = operation(action.label) {
+        val cmd = action.command() ?: throw IOException("That value is outside what RootForge allows (density ${ai.rootforge.os.display.DisplayTweaks.DENSITY_RANGE.first}-${ai.rootforge.os.display.DisplayTweaks.DENSITY_RANGE.last} dpi).")
+        val conn = requireAdb()
+        log.command("adb shell $cmd")
+        val r = conn.shell(cmd, timeoutMs = 30_000)
+        if (r.exitCode != null && r.exitCode != 0) throw IOException(r.output.trim().ifBlank { "the phone refused the change" }.take(300))
+        val s = ai.rootforge.os.display.DisplayTweaks.parse(conn.shell(ai.rootforge.os.display.DisplayTweaks.COMMAND, timeoutMs = 30_000).output)
+        s.rows().forEach { (k, v) -> log.out("$k: $v") }
+        s
+    }
+
     /** Addresses, Wi-Fi link and an internet and name-lookup test, run on the phone. Read-only. */
     suspend fun adbNetwork(): Result<ai.rootforge.os.network.NetworkReport> = operation("Network check-up") {
         log.command("adb shell ip -o addr; dumpsys wifi | grep mWifiInfo; ping -c 3 1.1.1.1; ping -c 1 dns.google")

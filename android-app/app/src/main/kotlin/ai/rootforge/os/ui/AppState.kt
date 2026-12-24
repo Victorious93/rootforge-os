@@ -261,6 +261,10 @@ interface AppActions {
     /** Reads the connected phone's battery and storage. */
     fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit)
     fun adbNetwork(then: (ai.rootforge.os.network.NetworkReport) -> Unit)
+    /** Reads screen size, density, animation speed and stay-awake on the connected phone. */
+    fun adbDisplay(then: (ai.rootforge.os.display.DisplayState) -> Unit)
+    /** Applies one display tweak (animations, density, size reset, stay awake) and reads the settings back. */
+    fun adbDisplayAction(action: ai.rootforge.os.display.DisplayAction, then: (ai.rootforge.os.display.DisplayState) -> Unit)
     /** Saves a CSV of every package on the connected phone into the library. */
     fun adbExportApps(then: (ai.rootforge.os.core.LibraryFile) -> Unit)
     /** Lists which installed apps hold camera, microphone, location and other guarded permissions. Read-only. */
@@ -408,6 +412,8 @@ object NoopActions : AppActions {
     override fun mtkBackupPartition(partition: String) = Unit
     override fun scanUsb() = Unit
     override fun adbDeviceCheck() = Unit
+    override fun adbDisplay(then: (ai.rootforge.os.display.DisplayState) -> Unit) = Unit
+    override fun adbDisplayAction(action: ai.rootforge.os.display.DisplayAction, then: (ai.rootforge.os.display.DisplayState) -> Unit) = Unit
     override fun adbExportApps(then: (ai.rootforge.os.core.LibraryFile) -> Unit) = Unit
     override fun adbListPackages(thirdPartyOnly: Boolean) = Unit
     override fun debloatScan(then: (DebloatScan) -> Unit) = Unit
