@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Storage by app (2026-12-24)
+- ADB screen, phone app and desktop: **Storage by app** → **Show storage** reads `dumpsys diskstats`: free space, photos/videos/audio/downloads/system totals, all app caches, and the 25 biggest apps split into app, data and cache. Read-only. ADB AppControl and similar tools show app sizes; RootForge showed only free space.
+- `:core` `storage/StorageByApp.kt`, 3 new tests. Sample written from AOSP `DiskStatsService` output; not run on a phone or a desktop window.
+
 ### Crash reports (2026-12-24)
 - ADB screen, phone app and desktop: **Crash reports** → **Find crashes** reads `logcat -b crash` and groups crashes by app: count, last time, the exception line (Java) or the signal (native), and the first five stack lines of the latest crash. Read-only. Bugjaeger and similar tools show raw logcat; RootForge had a logcat stream but no crash summary.
 - `:core` `crash/CrashReports.kt`, 3 new tests. Samples written from the Android `threadtime` format; not run on a phone or a desktop window.
