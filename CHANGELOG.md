@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Repository listing refresh (2026-12-24)
+- New `rootforge module refresh <https url> [--dir DIR]` (part of #123): downloads a repository's `modules.json` (https only, redirects only to https, 4 MiB cap) and keeps it in `$ROOTFORGE_HOME/module-repos/<id>.json` only if the catalog parser accepts it; a failed refresh never replaces the kept copy. A `<id>.source.json` record keeps the address, SHA-256, size and fetch time, and another address claiming the same repository id is refused.
+- `core/module_fetch.py` (shared download helper with `module fetch`), 5 new tests in `tests/test_module_fetch.py`. Run live against the Magisk-Modules-Alt-Repo listing on `raw.githubusercontent.com` (111 modules, 6 rejected). Not run on a phone.
+
 ### Checksum-checked module downloads (2026-12-24)
 - New `rootforge module fetch <modules.json> <id> --sha256 HEX [--cache DIR]` (part of #123): downloads the catalog's current release of one module into `$ROOTFORGE_HOME/module-cache/<id>/`. `--sha256` is required because module repositories publish no checksum. The file is streamed to a private temp file (https only, redirects only to https, 512 MiB cap), its SHA-256 must match, and it must pass `module inspect` against the snapshot; otherwise it is deleted. Nothing is extracted, run or installed.
 - `core/module_fetch.py`, `tests/test_module_fetch.py` (10 tests, no network). The real HTTPS download path was run once against `raw.githubusercontent.com` (a non-zip file: digest matched, then refused as not a ZIP, nothing kept). Not run against a real module host or on a phone.
