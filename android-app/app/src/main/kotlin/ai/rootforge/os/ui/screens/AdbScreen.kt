@@ -160,6 +160,8 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
 
         StorageCard(state, actions)
 
+        CrashReportsCard(state, actions)
+
         IntegrityCheckupCard(state, actions)
 
         if (state.portForward) {

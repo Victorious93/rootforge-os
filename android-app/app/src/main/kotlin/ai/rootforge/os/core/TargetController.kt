@@ -669,6 +669,17 @@ class TargetController(
         report
     }
 
+    /** Crashes still held in the phone's crash log buffer, grouped by app, newest first. Read-only. */
+    suspend fun adbCrashes(): Result<List<ai.rootforge.os.crash.CrashGroup>> = operation("Crash reports") {
+        log.command("adb shell ${ai.rootforge.os.crash.CrashReports.COMMAND}")
+        val groups = ai.rootforge.os.crash.CrashReports.group(
+            ai.rootforge.os.crash.CrashReports.parse(requireAdb().shell(ai.rootforge.os.crash.CrashReports.COMMAND, timeoutMs = 30_000).output),
+        )
+        if (groups.isEmpty()) log.info("No crashes in the phone's crash log since it last restarted.")
+        groups.forEach { log.out(ai.rootforge.os.crash.CrashReports.describe(it)) }
+        groups
+    }
+
     /** Addresses, Wi-Fi link and an internet and name-lookup test, run on the phone. Read-only. */
     suspend fun adbNetwork(): Result<ai.rootforge.os.network.NetworkReport> = operation("Network check-up") {
         log.command("adb shell ip -o addr; dumpsys wifi | grep mWifiInfo; ping -c 3 1.1.1.1; ping -c 1 dns.google")
