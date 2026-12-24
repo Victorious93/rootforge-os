@@ -69,6 +69,9 @@ def add_parser(subparsers) -> None:
     fetch.add_argument("module_id", type=valid_module_id)
     fetch.add_argument("--sha256", required=True, help="Expected SHA-256 of the ZIP; repositories publish none, so it is required.")
     fetch.add_argument("--cache", help="Cache directory (default: $ROOTFORGE_HOME/module-cache).")
+    refresh = actions.add_parser("refresh", help="Download a repository listing (modules.json) over https; kept only if valid.", allow_abbrev=False)
+    refresh.add_argument("url", help="https:// address of the repository's modules.json.")
+    refresh.add_argument("--dir", help="Directory for kept listings (default: $ROOTFORGE_HOME/module-repos).")
 
 
 def dispatch(args: argparse.Namespace) -> int:
@@ -123,4 +126,12 @@ def dispatch(args: argparse.Namespace) -> int:
             return 1
         print(json.dumps(payload, indent=2))
         return 3 if payload["blockers"] else 0
+    if args.module_command == "refresh":
+        try:
+            payload = module_fetch.refresh(args.url, directory=Path(args.dir) if args.dir else None)
+        except (module_fetch.FetchError, OSError) as exc:
+            print(f"rootforge: error: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(payload, indent=2))
+        return 0
     raise AssertionError(f"unknown module command: {args.module_command!r}")
