@@ -158,9 +158,15 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
 
         NetworkCard(state, actions)
 
+        StorageCard(state, actions)
+
         DisplayTweaksCard(state, actions)
 
         CrashReportsCard(state, actions)
+
+        PermissionAuditCard(state, actions)
+
+        AppListExportCard(state, actions)
 
         IntegrityCheckupCard(state, actions)
 

@@ -418,6 +418,16 @@ class HostController(
         list
     }
 
+    /** Which apps take the most room, from `dumpsys diskstats` (sizes can be up to a day old). Read-only. */
+    suspend fun adbStorage(): Result<ai.rootforge.os.storage.StorageReport> = operation("Storage by app") {
+        log.command("adb shell ${ai.rootforge.os.storage.StorageByApp.COMMAND}")
+        val report = ai.rootforge.os.storage.StorageByApp.parse(adb(listOf("shell", ai.rootforge.os.storage.StorageByApp.COMMAND), 60_000).output)
+        report.rows().forEach { (k, v) -> log.out("$k: $v") }
+        report.biggest().forEach { log.out("${it.packageName}: ${it.label}") }
+        if (report.apps.isEmpty()) log.info("The phone has no per-app sizes yet. Android measures them about once a day.")
+        report
+    }
+
     /** Crashes still held in the phone's crash log buffer, grouped by app, newest first. Read-only. */
     suspend fun adbCrashes(): Result<List<ai.rootforge.os.crash.CrashGroup>> = operation("Crash reports") {
         log.command("adb shell ${ai.rootforge.os.crash.CrashReports.COMMAND}")
@@ -427,6 +437,30 @@ class HostController(
         if (groups.isEmpty()) log.info("No crashes in the phone's crash log since it last restarted.")
         groups.forEach { log.out(ai.rootforge.os.crash.CrashReports.describe(it)) }
         groups
+    }
+
+    /** Which apps the user installed hold camera, microphone, location and other guarded permissions. Read-only. */
+    suspend fun adbPermissionAudit(): Result<ai.rootforge.os.privacy.PermissionReport> = operation("Permission audit") {
+        log.command("adb shell pm list packages -3; dumpsys package <each> | grep granted=true")
+        log.info("Reading every app you installed. This can take a minute on a phone with many apps.")
+        val report = ai.rootforge.os.privacy.PermissionAudit.parse(adb(listOf("shell", ai.rootforge.os.privacy.PermissionAudit.COMMAND), 240_000).output)
+        log.info("${report.apps.size} apps you installed were checked.")
+        report.byGroup().forEach { (g, apps) -> log.out("${g.label} (${apps.size}): ${apps.joinToString(", ")}") }
+        report.backgroundLocation().takeIf { it.isNotEmpty() }?.let { log.warn("Location all the time: ${it.joinToString(", ")}") }
+        report
+    }
+
+    /** Writes every package on the phone (user or maker, enabled, version, installer) to a CSV in the library. Read-only on the phone. */
+    suspend fun adbExportApps(): Result<LibraryFile> = operation("Export app list") {
+        log.command("adb shell pm list packages -f -i -U --show-versioncode; pm list packages -3; pm list packages -d")
+        val apps = ai.rootforge.os.apps.AppInventory.parse(adb(listOf("shell", ai.rootforge.os.apps.AppInventory.COMMAND), 60_000).output)
+        if (apps.isEmpty()) throw IOException("The phone gave no package list RootForge could read.")
+        val dest = library.fileFor(ai.rootforge.os.apps.AppInventory.fileName(System.currentTimeMillis()))
+        dest.writeText(ai.rootforge.os.apps.AppInventory.csv(apps))
+        library.refresh()
+        log.info(ai.rootforge.os.apps.AppInventory.summary(apps))
+        log.info("Saved the list to the library as ${dest.name}.")
+        LibraryFile(dest.name, dest)
     }
 
     /** Screen size, density, animation speed and stay-awake, read-only. */

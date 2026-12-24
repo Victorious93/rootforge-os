@@ -375,6 +375,9 @@ class DesktopActions(
     override fun adbNetwork(then: (ai.rootforge.os.network.NetworkReport) -> Unit) {
         scope.launch { controller.adbNetwork().onSuccess { then(it) } }
     }
+    override fun adbStorage(then: (ai.rootforge.os.storage.StorageReport) -> Unit) {
+        scope.launch { controller.adbStorage().onSuccess { then(it) } }
+    }
     override fun adbDisplay(then: (ai.rootforge.os.display.DisplayState) -> Unit) {
         scope.launch { controller.adbDisplay().onSuccess { then(it) } }
     }
@@ -383,6 +386,12 @@ class DesktopActions(
     }
     override fun adbCrashes(then: (List<ai.rootforge.os.crash.CrashGroup>) -> Unit) {
         scope.launch { controller.adbCrashes().onSuccess { then(it) } }
+    }
+    override fun adbPermissionAudit(then: (ai.rootforge.os.privacy.PermissionReport) -> Unit) {
+        scope.launch { controller.adbPermissionAudit().onSuccess { then(it) } }
+    }
+    override fun adbExportApps(then: (ai.rootforge.os.core.LibraryFile) -> Unit) {
+        scope.launch { controller.adbExportApps().onSuccess { then(it) } }
     }
     override fun adbKey(key: ai.rootforge.os.remote.RemoteKey) { scope.launch { controller.adbKey(key) } }
     override fun adbTypeText(text: String) { scope.launch { controller.adbTypeText(text) } }

@@ -265,6 +265,12 @@ interface AppActions {
     fun adbDisplay(then: (ai.rootforge.os.display.DisplayState) -> Unit)
     /** Applies one display tweak (animations, density, size reset, stay awake) and reads the settings back. */
     fun adbDisplayAction(action: ai.rootforge.os.display.DisplayAction, then: (ai.rootforge.os.display.DisplayState) -> Unit)
+    /** Saves a CSV of every package on the connected phone into the library. */
+    fun adbExportApps(then: (ai.rootforge.os.core.LibraryFile) -> Unit)
+    /** Lists which installed apps hold camera, microphone, location and other guarded permissions. Read-only. */
+    fun adbPermissionAudit(then: (ai.rootforge.os.privacy.PermissionReport) -> Unit)
+    /** Reads which apps use the most storage on the connected phone. Read-only. */
+    fun adbStorage(then: (ai.rootforge.os.storage.StorageReport) -> Unit)
     /** Reads the connected phone's crash log buffer, grouped by app. Read-only. */
     fun adbCrashes(then: (List<ai.rootforge.os.crash.CrashGroup>) -> Unit)
     fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit)
@@ -406,14 +412,17 @@ object NoopActions : AppActions {
     override fun mtkBackupPartition(partition: String) = Unit
     override fun scanUsb() = Unit
     override fun adbDeviceCheck() = Unit
+    override fun adbDisplay(then: (ai.rootforge.os.display.DisplayState) -> Unit) = Unit
+    override fun adbDisplayAction(action: ai.rootforge.os.display.DisplayAction, then: (ai.rootforge.os.display.DisplayState) -> Unit) = Unit
+    override fun adbExportApps(then: (ai.rootforge.os.core.LibraryFile) -> Unit) = Unit
     override fun adbListPackages(thirdPartyOnly: Boolean) = Unit
     override fun debloatScan(then: (DebloatScan) -> Unit) = Unit
+    override fun adbPermissionAudit(then: (ai.rootforge.os.privacy.PermissionReport) -> Unit) = Unit
     override fun debloatApply(plan: DebloatPlan.Ready, dryRun: Boolean, then: () -> Unit) = Unit
     override fun adbScreenInfo() = Unit
     override fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit) = Unit
     override fun adbNetwork(then: (ai.rootforge.os.network.NetworkReport) -> Unit) = Unit
-    override fun adbDisplay(then: (ai.rootforge.os.display.DisplayState) -> Unit) = Unit
-    override fun adbDisplayAction(action: ai.rootforge.os.display.DisplayAction, then: (ai.rootforge.os.display.DisplayState) -> Unit) = Unit
+    override fun adbStorage(then: (ai.rootforge.os.storage.StorageReport) -> Unit) = Unit
     override fun adbCrashes(then: (List<ai.rootforge.os.crash.CrashGroup>) -> Unit) = Unit
     override fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit) = Unit
     override fun adbProcesses(then: (List<ai.rootforge.os.processes.RunningProcess>) -> Unit) = Unit
