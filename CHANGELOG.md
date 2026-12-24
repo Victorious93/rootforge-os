@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Module lint checks a zip before unzipping it (2026-12-24)
+- `lint_module.sh` (and `rootforge module lint <zip>`) used to run `unzip -o` on the zip with no checks. It now runs `rootforge module inspect` first and extracts only when that reports no blockers; otherwise each blocker is a lint failure and the contents are not linted. An HTML page saved as `.zip` used to pass lint (exit 0); it now fails.
+- 5 new shell checks in `tests/run-tests.sh` (4 fail on the old script). Not run on a phone.
+
 ### Module ZIP inspection (2026-12-24)
 - New `rootforge module inspect <zip> [--sha256 HEX] [--catalog modules.json]` (part of #123): reads a local module ZIP without extracting or running it and prints a JSON report. Blocks on path traversal and other unsafe names, duplicate entries, symlinks and special files, encrypted or non-deflate entries, a missing, nested or malformed `module.prop`, a SHA-256 mismatch, or a `versionCode` that differs from the catalog snapshot. Lists the scripts a root manager would run as root and what else the module changes. Limits: 512 MiB archive, 10,000 entries, 1 GiB uncompressed; every entry's CRC is checked.
 - `core/module_archive.py`, `tests/test_module_archive.py` (15 tests). `install_authorized` is always false. Not run against a real module from a repository or on a phone.

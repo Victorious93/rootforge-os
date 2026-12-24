@@ -66,9 +66,8 @@ as root (`update-binary`, `customize.sh`, `post-fs-data.sh`, `post-mount.sh`, `s
 it says the archive is well-formed, matches what you expected and what it would run, not that
 what it runs is safe.
 
-Not changed: `module lint` on a ZIP still runs `unzip -o` into a temporary directory with no
-size limit (Info-ZIP itself skips `..` and leading `/`). Running `module inspect` first is the
-bounded check; replacing that unzip is a separate change.
+`module lint` on a ZIP runs `module inspect` first and unzips only when it reports no
+blockers; otherwise lint fails with the blockers and does not lint the contents.
 
 ## Supported metadata
 
