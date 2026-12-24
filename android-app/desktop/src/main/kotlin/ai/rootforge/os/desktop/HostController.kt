@@ -439,6 +439,17 @@ class HostController(
         groups
     }
 
+    /** Which apps the user installed hold camera, microphone, location and other guarded permissions. Read-only. */
+    suspend fun adbPermissionAudit(): Result<ai.rootforge.os.privacy.PermissionReport> = operation("Permission audit") {
+        log.command("adb shell pm list packages -3; dumpsys package <each> | grep granted=true")
+        log.info("Reading every app you installed. This can take a minute on a phone with many apps.")
+        val report = ai.rootforge.os.privacy.PermissionAudit.parse(adb(listOf("shell", ai.rootforge.os.privacy.PermissionAudit.COMMAND), 240_000).output)
+        log.info("${report.apps.size} apps you installed were checked.")
+        report.byGroup().forEach { (g, apps) -> log.out("${g.label} (${apps.size}): ${apps.joinToString(", ")}") }
+        report.backgroundLocation().takeIf { it.isNotEmpty() }?.let { log.warn("Location all the time: ${it.joinToString(", ")}") }
+        report
+    }
+
     /** Addresses, Wi-Fi link and an internet and name-lookup test, run on the phone. Read-only. */
     suspend fun adbNetwork(): Result<ai.rootforge.os.network.NetworkReport> = operation("Network check-up") {
         log.command("adb shell ip -o addr; dumpsys wifi | grep mWifiInfo; ping -c 3 1.1.1.1; ping -c 1 dns.google")
