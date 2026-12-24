@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Crash reports (2026-12-24)
+- ADB screen, phone app and desktop: **Crash reports** → **Find crashes** reads `logcat -b crash` and groups crashes by app: count, last time, the exception line (Java) or the signal (native), and the first five stack lines of the latest crash. Read-only. Bugjaeger and similar tools show raw logcat; RootForge had a logcat stream but no crash summary.
+- `:core` `crash/CrashReports.kt`, 3 new tests. Samples written from the Android `threadtime` format; not run on a phone or a desktop window.
+
 ### Repository listing refresh (2026-12-24)
 - New `rootforge module refresh <https url> [--dir DIR]` (part of #123): downloads a repository's `modules.json` (https only, redirects only to https, 4 MiB cap) and keeps it in `$ROOTFORGE_HOME/module-repos/<id>.json` only if the catalog parser accepts it; a failed refresh never replaces the kept copy. A `<id>.source.json` record keeps the address, SHA-256, size and fetch time, and another address claiming the same repository id is refused.
 - `core/module_fetch.py` (shared download helper with `module fetch`), 5 new tests in `tests/test_module_fetch.py`. Run live against the Magisk-Modules-Alt-Repo listing on `raw.githubusercontent.com` (111 modules, 6 rejected). Not run on a phone.
