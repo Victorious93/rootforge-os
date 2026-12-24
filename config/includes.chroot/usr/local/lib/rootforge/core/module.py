@@ -8,7 +8,7 @@ import sys
 from typing import List
 
 from rootforge.core.runner import exec_script
-from rootforge.core import module_catalog
+from rootforge.core import module_archive, module_catalog
 
 VALID_TARGETS = ("magisk", "kernelsu", "apatch", "zygisk", "xposed")
 MODULE_ID_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_.-]*$")
@@ -59,6 +59,10 @@ def add_parser(subparsers) -> None:
     plan.add_argument("--abi", help="One target ABI (for example arm64-v8a).")
     plan.add_argument("--device", help="Exact target model id.")
     plan.add_argument("--manager-version", type=int, help="Target root manager version code.")
+    inspect = actions.add_parser("inspect", help="Check a local module ZIP without extracting or running it (JSON output).", allow_abbrev=False)
+    inspect.add_argument("path")
+    inspect.add_argument("--sha256", help="Expected SHA-256 of the archive; a mismatch blocks.")
+    inspect.add_argument("--catalog", help="Local repository snapshot to compare module.prop against.")
 
 
 def dispatch(args: argparse.Namespace) -> int:
@@ -94,4 +98,13 @@ def dispatch(args: argparse.Namespace) -> int:
         except (module_catalog.CatalogError, OSError) as exc:
             print(f"rootforge: error: {exc}", file=sys.stderr)
             return 1
+    if args.module_command == "inspect":
+        try:
+            snapshot = module_catalog.read_snapshot(args.catalog) if args.catalog else None
+            payload = module_archive.inspect(args.path, expected_sha256=args.sha256, catalog=snapshot)
+        except (module_archive.ArchiveError, module_catalog.CatalogError, OSError) as exc:
+            print(f"rootforge: error: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(payload, indent=2))
+        return 3 if payload["blockers"] else 0
     raise AssertionError(f"unknown module command: {args.module_command!r}")
