@@ -151,5 +151,81 @@ class ModuleFetchTest(unittest.TestCase):
         self.assertIn("SHA-256 mismatch", err.getvalue())
 
 
+class RepoRefreshTest(unittest.TestCase):
+    URL = "https://example.invalid/json/modules.json"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name) / "repos"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def refresh(self, body, url=None, **resp):
+        with patch.object(fetcher, "_open", return_value=FakeResponse(body, url=url or self.URL, **resp)):
+            return fetcher.refresh(url or self.URL, directory=self.dir)
+
+    def names(self):
+        return sorted(p.name for p in self.dir.iterdir()) if self.dir.exists() else []
+
+    def test_valid_listing_is_kept_with_source_record(self):
+        body = snapshot_bytes()
+        result = self.refresh(body)
+        self.assertEqual(self.names(), ["t.json", "t.source.json"])
+        self.assertEqual(Path(result["path"]).read_bytes(), body)
+        self.assertEqual(result["snapshot_sha256"], hashlib.sha256(body).hexdigest())
+        self.assertIsNone(result["previous_sha256"])
+        self.assertEqual(result["modules"], 1)
+        source = json.loads((self.dir / "t.source.json").read_text())
+        self.assertEqual(source["url"], self.URL)
+        for name in ("t.json", "t.source.json"):
+            self.assertEqual(os.stat(self.dir / name).st_mode & 0o777, 0o600)
+        again = self.refresh(body)
+        self.assertFalse(again["changed"])
+        self.assertTrue(self.refresh(snapshot_bytes(url="https://example.invalid/v2.zip"))["changed"])
+
+    def test_invalid_listing_never_replaces_the_kept_copy(self):
+        good = snapshot_bytes()
+        self.refresh(good)
+        for bad in (b"<html>rate limited</html>", b"{}", json.dumps({"id": "t", "name": "T", "metadata": {"version": 2}, "modules": []}).encode()):
+            with self.subTest(bad=bad[:20]), self.assertRaisesRegex(fetcher.FetchError, "not a valid repository listing"):
+                self.refresh(bad)
+        self.assertEqual((self.dir / "t.json").read_bytes(), good)
+        self.assertEqual(self.names(), ["t.json", "t.source.json"])
+
+    def test_same_id_from_another_address_is_refused(self):
+        self.refresh(snapshot_bytes())
+        other = "https://mirror.invalid/modules.json"
+        with self.assertRaisesRegex(fetcher.FetchError, "another address"):
+            self.refresh(snapshot_bytes(url="https://evil.invalid/x.zip"), url=other)
+        self.assertIn(b"example.invalid/example.zip", (self.dir / "t.json").read_bytes())
+
+    def test_address_size_and_id_checks(self):
+        for url in ("http://example.invalid/modules.json", "file:///etc/passwd",
+                    "https://user:pw@example.invalid/m.json", "https://example.invalid/m.json#x"):
+            with self.subTest(url=url), self.assertRaisesRegex(fetcher.FetchError, "https"):
+                fetcher.refresh(url, directory=self.dir)
+        with patch.object(module_catalog, "MAX_BYTES", 10), self.assertRaisesRegex(fetcher.FetchError, "size limit"):
+            self.refresh(snapshot_bytes())
+        bad_id = json.dumps({"id": "../escape", "name": "T", "metadata": {"version": 1}, "modules": []}).encode()
+        with self.assertRaisesRegex(fetcher.FetchError, "file name"):
+            self.refresh(bad_id)
+        self.assertEqual([n for n in self.names() if not n.startswith(".")], [])
+        self.assertEqual(self.names(), [])
+
+    def test_cli_refresh(self):
+        parser = argparse.ArgumentParser()
+        module.add_parser(parser.add_subparsers(dest="command", required=True))
+        argv = ["module", "refresh", self.URL, "--dir", str(self.dir)]
+        with patch.object(fetcher, "_open", return_value=FakeResponse(snapshot_bytes(), url=self.URL)), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(module.dispatch(parser.parse_args(argv)), 0)
+        self.assertEqual(json.loads(out.getvalue())["repository_id"], "t")
+        with patch.object(fetcher, "_open", return_value=FakeResponse(b"nope", url=self.URL)), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(module.dispatch(parser.parse_args(argv)), 1)
+        self.assertIn("kept copy is unchanged", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
