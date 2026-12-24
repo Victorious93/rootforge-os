@@ -5,10 +5,11 @@ import argparse
 import json
 import re
 import sys
+from pathlib import Path
 from typing import List
 
 from rootforge.core.runner import exec_script
-from rootforge.core import module_archive, module_catalog
+from rootforge.core import module_archive, module_catalog, module_fetch
 
 VALID_TARGETS = ("magisk", "kernelsu", "apatch", "zygisk", "xposed")
 MODULE_ID_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_.-]*$")
@@ -63,6 +64,11 @@ def add_parser(subparsers) -> None:
     inspect.add_argument("path")
     inspect.add_argument("--sha256", help="Expected SHA-256 of the archive; a mismatch blocks.")
     inspect.add_argument("--catalog", help="Local repository snapshot to compare module.prop against.")
+    fetch = actions.add_parser("fetch", help="Download a catalog module ZIP into the offline cache (SHA-256 required; never installs).", allow_abbrev=False)
+    fetch.add_argument("path", help="Local repository snapshot (modules.json).")
+    fetch.add_argument("module_id", type=valid_module_id)
+    fetch.add_argument("--sha256", required=True, help="Expected SHA-256 of the ZIP; repositories publish none, so it is required.")
+    fetch.add_argument("--cache", help="Cache directory (default: $ROOTFORGE_HOME/module-cache).")
 
 
 def dispatch(args: argparse.Namespace) -> int:
@@ -103,6 +109,16 @@ def dispatch(args: argparse.Namespace) -> int:
             snapshot = module_catalog.read_snapshot(args.catalog) if args.catalog else None
             payload = module_archive.inspect(args.path, expected_sha256=args.sha256, catalog=snapshot)
         except (module_archive.ArchiveError, module_catalog.CatalogError, OSError) as exc:
+            print(f"rootforge: error: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(payload, indent=2))
+        return 3 if payload["blockers"] else 0
+    if args.module_command == "fetch":
+        try:
+            snapshot = module_catalog.read_snapshot(args.path)
+            payload = module_fetch.fetch(snapshot, args.module_id, args.sha256,
+                                         cache=Path(args.cache) if args.cache else None)
+        except (module_fetch.FetchError, module_catalog.CatalogError, OSError) as exc:
             print(f"rootforge: error: {exc}", file=sys.stderr)
             return 1
         print(json.dumps(payload, indent=2))
