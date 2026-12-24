@@ -659,6 +659,27 @@ class TargetController(
         list
     }
 
+    /** Which apps take the most room, from `dumpsys diskstats` (sizes can be up to a day old). Read-only. */
+    suspend fun adbStorage(): Result<ai.rootforge.os.storage.StorageReport> = operation("Storage by app") {
+        log.command("adb shell ${ai.rootforge.os.storage.StorageByApp.COMMAND}")
+        val report = ai.rootforge.os.storage.StorageByApp.parse(requireAdb().shell(ai.rootforge.os.storage.StorageByApp.COMMAND, timeoutMs = 60_000).output)
+        report.rows().forEach { (k, v) -> log.out("$k: $v") }
+        report.biggest().forEach { log.out("${it.packageName}: ${it.label}") }
+        if (report.apps.isEmpty()) log.info("The phone has no per-app sizes yet. Android measures them about once a day.")
+        report
+    }
+
+    /** Crashes still held in the phone's crash log buffer, grouped by app, newest first. Read-only. */
+    suspend fun adbCrashes(): Result<List<ai.rootforge.os.crash.CrashGroup>> = operation("Crash reports") {
+        log.command("adb shell ${ai.rootforge.os.crash.CrashReports.COMMAND}")
+        val groups = ai.rootforge.os.crash.CrashReports.group(
+            ai.rootforge.os.crash.CrashReports.parse(requireAdb().shell(ai.rootforge.os.crash.CrashReports.COMMAND, timeoutMs = 30_000).output),
+        )
+        if (groups.isEmpty()) log.info("No crashes in the phone's crash log since it last restarted.")
+        groups.forEach { log.out(ai.rootforge.os.crash.CrashReports.describe(it)) }
+        groups
+    }
+
     /** Which apps the user installed hold camera, microphone, location and other guarded permissions. Read-only. */
     suspend fun adbPermissionAudit(): Result<ai.rootforge.os.privacy.PermissionReport> = operation("Permission audit") {
         log.command("adb shell pm list packages -3; dumpsys package <each> | grep granted=true")

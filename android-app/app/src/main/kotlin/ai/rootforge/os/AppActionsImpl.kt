@@ -394,6 +394,12 @@ class AppActionsImpl(
     override fun adbNetwork(then: (ai.rootforge.os.network.NetworkReport) -> Unit) {
         scope.launch { controller.adbNetwork().onSuccess { then(it) } }
     }
+    override fun adbStorage(then: (ai.rootforge.os.storage.StorageReport) -> Unit) {
+        scope.launch { controller.adbStorage().onSuccess { then(it) } }
+    }
+    override fun adbCrashes(then: (List<ai.rootforge.os.crash.CrashGroup>) -> Unit) {
+        scope.launch { controller.adbCrashes().onSuccess { then(it) } }
+    }
     override fun adbPermissionAudit(then: (ai.rootforge.os.privacy.PermissionReport) -> Unit) {
         scope.launch { controller.adbPermissionAudit().onSuccess { then(it) } }
     }
