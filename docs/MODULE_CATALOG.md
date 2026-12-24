@@ -69,6 +69,34 @@ what it runs is safe.
 `module lint` on a ZIP runs `module inspect` first and unzips only when it reports no
 blockers; otherwise lint fails with the blockers and does not lint the contents.
 
+## Downloading a module into the offline cache
+
+```sh
+python3 -m rootforge.core.cli module fetch /path/to/modules.json example_id --sha256 <64-hex digest>
+```
+
+`module fetch` downloads the catalog's current release of one module and keeps it only when
+it matches. Repositories publish no artifact checksum, so `--sha256` is **required** (owner's
+decision, 2026-12-24): get the digest from the module's author or a copy you already trust.
+RootForge never trusts a digest it worked out by itself.
+
+Steps: the `zipUrl` from the snapshot (https only, as the catalog reader already requires) is
+streamed into a private `0600` temp file in the cache, with redirects allowed only to https and a
+512 MiB cap; its SHA-256 must equal `--sha256`; then the file goes through `module inspect` with
+the same digest and the snapshot. Only a matching file with no blockers is renamed to
+`$ROOTFORGE_HOME/module-cache/<id>/<versionCode>-<sha256>.zip` (or `--cache DIR`). Any
+failure deletes the temp file, so the cache only ever holds checked files. A cached copy that
+still passes inspect is reused without the network.
+
+Exit status 0 means the file is in the cache, 3 means inspect found blockers (not kept), 1 means
+the digest was missing or wrong, the download failed or the file is not an intact ZIP. The JSON
+report is `module inspect`'s plus `path`, `url`, `cached` and `downloaded_bytes`.
+`install_authorized` is always false: nothing is extracted, run or installed.
+
+Not yet: repository refresh (fetching `modules.json` itself), conflict planning and installed-state
+reconciliation. Not run against a real module host from the authoring session (the host is denied
+by its network); the real HTTPS path was exercised once against `raw.githubusercontent.com`.
+
 ## Supported metadata
 
 An MRepo-style v1 snapshot with repository `id`, `name`, `metadata.version = 1`, and `modules[]`;
@@ -126,7 +154,7 @@ No physical Android test or Android app build is claimed for this CLI-only slice
 
 1. Finish pinned upstream source/license review before importing any code.
 2. Add explicit repository configuration, authenticated/pinned refresh and atomic offline cache.
-3. ~~Archive inspection~~ and digest check of a local file: done (`module inspect`, 2026-12-24). Still open: verified downloads, conflict planning and installed-state reconciliation.
+3. ~~Archive inspection~~ and digest check of a local file: done (`module inspect`, 2026-12-24). ~~Verified downloads~~ into an offline cache: done (`module fetch`, checksum required, 2026-12-24). Still open: conflict planning and installed-state reconciliation.
 4. Extend shared Kotlin core and the Android UI rather than copying CLI code or exposing arbitrary shell.
 5. Add typed capability/plan operations to RootForge's existing paired bridge, DCA,
    VictorSuite and VictorLinux; keep all actual device changes bound to explicit local approval.
