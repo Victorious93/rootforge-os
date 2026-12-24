@@ -394,6 +394,12 @@ class AppActionsImpl(
     override fun adbNetwork(then: (ai.rootforge.os.network.NetworkReport) -> Unit) {
         scope.launch { controller.adbNetwork().onSuccess { then(it) } }
     }
+    override fun adbDisplay(then: (ai.rootforge.os.display.DisplayState) -> Unit) {
+        scope.launch { controller.adbDisplay().onSuccess { then(it) } }
+    }
+    override fun adbDisplayAction(action: ai.rootforge.os.display.DisplayAction, then: (ai.rootforge.os.display.DisplayState) -> Unit) {
+        scope.launch { controller.adbDisplayAction(action).onSuccess { then(it) } }
+    }
     override fun adbCrashes(then: (List<ai.rootforge.os.crash.CrashGroup>) -> Unit) {
         scope.launch { controller.adbCrashes().onSuccess { then(it) } }
     }
