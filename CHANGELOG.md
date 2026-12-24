@@ -19,6 +19,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 - ADB screen, phone app and desktop: **Permission audit** → **Check permissions** lists, for every app the user installed, which guarded permissions Android granted (camera, microphone, location, contacts, SMS, call log, phone, calendar, body sensors, activity, media/files, nearby devices), grouped by kind, and names apps with camera + microphone + location and apps with location all the time. Read-only. App Manager shows this per app; RootForge's App manager did too, but there was no whole-phone view.
 - `:core` `privacy/PermissionAudit.kt`, 3 new tests. Sample written from the Android 14 `dumpsys package` format; not run on a phone or a desktop window.
 
+### Export app list (2026-12-24)
+- ADB screen, phone app and desktop: **Export app list** writes `rf-apps-<UTC stamp>.csv` into the library from `pm list packages -f -i -U --show-versioncode`, `-3` and `-d`: package, installed by user, enabled, version code, installer, uid, APK path. Fields are RFC 4180-quoted and formula-like values are written as text. Read-only on the phone. ADB AppControl exports app lists; RootForge could only list packages into the log.
+- `:core` `apps/AppInventory.kt`, 3 new tests. Sample written from the Android 14 `pm` format; not run on a phone or a desktop window.
+
 ### Repository listing refresh (2026-12-24)
 - New `rootforge module refresh <https url> [--dir DIR]` (part of #123): downloads a repository's `modules.json` (https only, redirects only to https, 4 MiB cap) and keeps it in `$ROOTFORGE_HOME/module-repos/<id>.json` only if the catalog parser accepts it; a failed refresh never replaces the kept copy. A `<id>.source.json` record keeps the address, SHA-256, size and fetch time, and another address claiming the same repository id is refused.
 - `core/module_fetch.py` (shared download helper with `module fetch`), 5 new tests in `tests/test_module_fetch.py`. Run live against the Magisk-Modules-Alt-Repo listing on `raw.githubusercontent.com` (111 modules, 6 rejected). Not run on a phone.
