@@ -261,6 +261,8 @@ interface AppActions {
     /** Reads the connected phone's battery and storage. */
     fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit)
     fun adbNetwork(then: (ai.rootforge.os.network.NetworkReport) -> Unit)
+    /** Saves a CSV of every package on the connected phone into the library. */
+    fun adbExportApps(then: (ai.rootforge.os.core.LibraryFile) -> Unit)
     /** Lists which installed apps hold camera, microphone, location and other guarded permissions. Read-only. */
     fun adbPermissionAudit(then: (ai.rootforge.os.privacy.PermissionReport) -> Unit)
     /** Reads which apps use the most storage on the connected phone. Read-only. */
@@ -406,6 +408,7 @@ object NoopActions : AppActions {
     override fun mtkBackupPartition(partition: String) = Unit
     override fun scanUsb() = Unit
     override fun adbDeviceCheck() = Unit
+    override fun adbExportApps(then: (ai.rootforge.os.core.LibraryFile) -> Unit) = Unit
     override fun adbListPackages(thirdPartyOnly: Boolean) = Unit
     override fun debloatScan(then: (DebloatScan) -> Unit) = Unit
     override fun adbPermissionAudit(then: (ai.rootforge.os.privacy.PermissionReport) -> Unit) = Unit
