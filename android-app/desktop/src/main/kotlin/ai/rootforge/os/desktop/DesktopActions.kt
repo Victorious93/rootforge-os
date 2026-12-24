@@ -381,6 +381,9 @@ class DesktopActions(
     override fun adbCrashes(then: (List<ai.rootforge.os.crash.CrashGroup>) -> Unit) {
         scope.launch { controller.adbCrashes().onSuccess { then(it) } }
     }
+    override fun adbPermissionAudit(then: (ai.rootforge.os.privacy.PermissionReport) -> Unit) {
+        scope.launch { controller.adbPermissionAudit().onSuccess { then(it) } }
+    }
     override fun adbKey(key: ai.rootforge.os.remote.RemoteKey) { scope.launch { controller.adbKey(key) } }
     override fun adbTypeText(text: String) { scope.launch { controller.adbTypeText(text) } }
     override fun adbProperties(then: (List<ai.rootforge.os.props.PhoneProperty>) -> Unit) {
