@@ -261,6 +261,8 @@ interface AppActions {
     /** Reads the connected phone's battery and storage. */
     fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit)
     fun adbNetwork(then: (ai.rootforge.os.network.NetworkReport) -> Unit)
+    /** Reads which apps use the most storage on the connected phone. Read-only. */
+    fun adbStorage(then: (ai.rootforge.os.storage.StorageReport) -> Unit)
     fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit)
     fun adbProcesses(then: (List<ai.rootforge.os.processes.RunningProcess>) -> Unit)
     fun adbProperties(then: (List<ai.rootforge.os.props.PhoneProperty>) -> Unit)
@@ -406,6 +408,7 @@ object NoopActions : AppActions {
     override fun adbScreenInfo() = Unit
     override fun adbHealth(then: (ai.rootforge.os.health.HealthReport) -> Unit) = Unit
     override fun adbNetwork(then: (ai.rootforge.os.network.NetworkReport) -> Unit) = Unit
+    override fun adbStorage(then: (ai.rootforge.os.storage.StorageReport) -> Unit) = Unit
     override fun adbAppDetails(packageName: String, then: (ai.rootforge.os.apps.AppDetails?) -> Unit) = Unit
     override fun adbProcesses(then: (List<ai.rootforge.os.processes.RunningProcess>) -> Unit) = Unit
     override fun adbProperties(then: (List<ai.rootforge.os.props.PhoneProperty>) -> Unit) = Unit

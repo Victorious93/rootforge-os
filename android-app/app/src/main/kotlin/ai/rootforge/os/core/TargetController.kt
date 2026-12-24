@@ -659,6 +659,16 @@ class TargetController(
         list
     }
 
+    /** Which apps take the most room, from `dumpsys diskstats` (sizes can be up to a day old). Read-only. */
+    suspend fun adbStorage(): Result<ai.rootforge.os.storage.StorageReport> = operation("Storage by app") {
+        log.command("adb shell ${ai.rootforge.os.storage.StorageByApp.COMMAND}")
+        val report = ai.rootforge.os.storage.StorageByApp.parse(requireAdb().shell(ai.rootforge.os.storage.StorageByApp.COMMAND, timeoutMs = 60_000).output)
+        report.rows().forEach { (k, v) -> log.out("$k: $v") }
+        report.biggest().forEach { log.out("${it.packageName}: ${it.label}") }
+        if (report.apps.isEmpty()) log.info("The phone has no per-app sizes yet. Android measures them about once a day.")
+        report
+    }
+
     /** Addresses, Wi-Fi link and an internet and name-lookup test, run on the phone. Read-only. */
     suspend fun adbNetwork(): Result<ai.rootforge.os.network.NetworkReport> = operation("Network check-up") {
         log.command("adb shell ip -o addr; dumpsys wifi | grep mWifiInfo; ping -c 3 1.1.1.1; ping -c 1 dns.google")
