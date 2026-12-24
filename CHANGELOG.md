@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Checksum-checked module downloads (2026-12-24)
+- New `rootforge module fetch <modules.json> <id> --sha256 HEX [--cache DIR]` (part of #123): downloads the catalog's current release of one module into `$ROOTFORGE_HOME/module-cache/<id>/`. `--sha256` is required because module repositories publish no checksum. The file is streamed to a private temp file (https only, redirects only to https, 512 MiB cap), its SHA-256 must match, and it must pass `module inspect` against the snapshot; otherwise it is deleted. Nothing is extracted, run or installed.
+- `core/module_fetch.py`, `tests/test_module_fetch.py` (10 tests, no network). The real HTTPS download path was run once against `raw.githubusercontent.com` (a non-zip file: digest matched, then refused as not a ZIP, nothing kept). Not run against a real module host or on a phone.
+
 ### Module lint checks a zip before unzipping it (2026-12-24)
 - `lint_module.sh` (and `rootforge module lint <zip>`) used to run `unzip -o` on the zip with no checks. It now runs `rootforge module inspect` first and extracts only when that reports no blockers; otherwise each blocker is a lint failure and the contents are not linted. An HTML page saved as `.zip` used to pass lint (exit 0); it now fails.
 - 5 new shell checks in `tests/run-tests.sh` (4 fail on the old script). Not run on a phone.
