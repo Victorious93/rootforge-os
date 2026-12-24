@@ -659,6 +659,16 @@ class TargetController(
         list
     }
 
+    /** Which apps take the most room, from `dumpsys diskstats` (sizes can be up to a day old). Read-only. */
+    suspend fun adbStorage(): Result<ai.rootforge.os.storage.StorageReport> = operation("Storage by app") {
+        log.command("adb shell ${ai.rootforge.os.storage.StorageByApp.COMMAND}")
+        val report = ai.rootforge.os.storage.StorageByApp.parse(requireAdb().shell(ai.rootforge.os.storage.StorageByApp.COMMAND, timeoutMs = 60_000).output)
+        report.rows().forEach { (k, v) -> log.out("$k: $v") }
+        report.biggest().forEach { log.out("${it.packageName}: ${it.label}") }
+        if (report.apps.isEmpty()) log.info("The phone has no per-app sizes yet. Android measures them about once a day.")
+        report
+    }
+
     /** Crashes still held in the phone's crash log buffer, grouped by app, newest first. Read-only. */
     suspend fun adbCrashes(): Result<List<ai.rootforge.os.crash.CrashGroup>> = operation("Crash reports") {
         log.command("adb shell ${ai.rootforge.os.crash.CrashReports.COMMAND}")
