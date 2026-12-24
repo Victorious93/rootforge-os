@@ -69,6 +69,27 @@ what it runs is safe.
 `module lint` on a ZIP runs `module inspect` first and unzips only when it reports no
 blockers; otherwise lint fails with the blockers and does not lint the contents.
 
+## Refreshing a repository listing
+
+```sh
+python3 -m rootforge.core.cli module refresh https://example.org/json/modules.json
+```
+
+`module refresh` downloads a repository's `modules.json` and keeps it only when it is a valid
+listing. A listing changes over time, so it cannot carry a fixed checksum like a module ZIP. The
+checks are: a plain `https://` address (no credentials or fragment) with redirects allowed only to
+https, the 4 MiB catalog size limit, and the full `module catalog` parser. A valid listing replaces
+`$ROOTFORGE_HOME/module-repos/<repository id>.json` (or `--dir DIR`) atomically, and
+`<repository id>.source.json` records the address, the snapshot's SHA-256, its size and when it
+was fetched. A failed refresh leaves the kept copy untouched. A repository id stays bound to the
+first address it was refreshed from: another address claiming the same id is refused, so a mirror
+cannot quietly replace a listing. Pass the kept file to `module catalog`, `plan` or `fetch`.
+
+Exit status 0 means the listing was kept (the report says whether it `changed`), 1 means it was not.
+Checked live on 2026-12-24 against the Magisk-Modules-Alt-Repo listing on
+`raw.githubusercontent.com`: 111 modules parsed, 6 rejected (the same counts as the earlier fixture);
+a second refresh reported `changed: false`; a non-JSON file was refused and the kept copy stayed.
+
 ## Downloading a module into the offline cache
 
 ```sh
@@ -93,7 +114,7 @@ the digest was missing or wrong, the download failed or the file is not an intac
 report is `module inspect`'s plus `path`, `url`, `cached` and `downloaded_bytes`.
 `install_authorized` is always false: nothing is extracted, run or installed.
 
-Not yet: repository refresh (fetching `modules.json` itself), conflict planning and installed-state
+Not yet: conflict planning and installed-state
 reconciliation. Not run against a real module host from the authoring session (the host is denied
 by its network); the real HTTPS path was exercised once against `raw.githubusercontent.com`.
 
@@ -153,7 +174,7 @@ No physical Android test or Android app build is claimed for this CLI-only slice
 ## Remaining #123 work
 
 1. Finish pinned upstream source/license review before importing any code.
-2. Add explicit repository configuration, authenticated/pinned refresh and atomic offline cache.
+2. ~~Repository refresh and atomic offline cache~~: done (`module refresh`, `module fetch`, 2026-12-24). A listing is https plus a full parse, not signed; no repository config file yet.
 3. ~~Archive inspection~~ and digest check of a local file: done (`module inspect`, 2026-12-24). ~~Verified downloads~~ into an offline cache: done (`module fetch`, checksum required, 2026-12-24). Still open: conflict planning and installed-state reconciliation.
 4. Extend shared Kotlin core and the Android UI rather than copying CLI code or exposing arbitrary shell.
 5. Add typed capability/plan operations to RootForge's existing paired bridge, DCA,
