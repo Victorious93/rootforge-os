@@ -15,6 +15,8 @@
 #           report (for CI consumption); still exits 0/1 the same way.
 
 set -euo pipefail
+# shellcheck source=../lib/rootforge/sh/common.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/rootforge/sh/common.sh"
 
 JSON_MODE=0
 TARGET=""
@@ -90,14 +92,37 @@ if [[ -f "$TARGET" && "$TARGET" == *.zip ]]; then
       note "module.prop not found anywhere in the zip"
     fi
   fi
-  WORKDIR="$(mktemp -d)"
-  unzip -o -q "$TARGET" -d "$WORKDIR"
-  MODULE_DIR="$WORKDIR"
+  # Unzipping an untrusted archive is only safe once it has passed the
+  # bounded, read-only `rootforge module inspect` (no traversal, links,
+  # special files or encryption, size and entry limits, every CRC read).
+  # Exit 1 = not a bounded intact zip, 3 = blockers; either stops here.
+  INSPECT_RC=0
+  INSPECT_JSON="$(rf_rootforge module inspect "$TARGET" 2>/dev/null)" || INSPECT_RC=$?
+  if [[ $INSPECT_RC -eq 3 ]]; then
+    while IFS= read -r blocker; do
+      [[ -n "$blocker" ]] && note "inspect: $blocker"
+    done < <(printf '%s' "$INSPECT_JSON" | python3 -c 'import json,sys
+for b in json.load(sys.stdin)["blockers"]: print(b.replace("\n", " "))' 2>/dev/null || true)
+  fi
+  if [[ $INSPECT_RC -ne 0 ]]; then
+    [[ $INSPECT_RC -eq 3 ]] || note "rootforge module inspect refused this zip (exit $INSPECT_RC); run it directly to see why"
+    note "zip not extracted, so its contents were not linted; fix the findings above first"
+    MODULE_DIR=""
+  else
+    ok "rootforge module inspect: no blockers"
+    WORKDIR="$(mktemp -d)"
+    unzip -o -q "$TARGET" -d "$WORKDIR"
+    MODULE_DIR="$WORKDIR"
+  fi
 else
   MODULE_DIR="$TARGET"
   [[ -d "$MODULE_DIR" ]] || { echo "Not a directory or zip: $TARGET" >&2; exit 1; }
   say "== Checking module directory: $MODULE_DIR =="
 fi
+
+# Content checks run only on a directory or an extracted, inspected zip.
+# (Not re-indented, to keep the history of the checks below readable.)
+if [[ -n "$MODULE_DIR" ]]; then
 
 # module.prop required fields
 PROP="$MODULE_DIR/module.prop"
@@ -206,6 +231,8 @@ UB="$MODULE_DIR/META-INF/com/google/android/update-binary"
 if [[ -f "$UB" && ! -x "$UB" ]]; then
   warn "update-binary is not executable in this extracted copy — verify the zip preserves the exec bit (zip -X can strip it on some platforms)"
 fi
+
+fi  # content checks
 
 if [[ $JSON_MODE -eq 1 ]]; then
   printf '%s\n' "${FINDINGS[@]}" | python3 -c "
