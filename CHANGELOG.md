@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Module ZIP inspection (2026-12-24)
+- New `rootforge module inspect <zip> [--sha256 HEX] [--catalog modules.json]` (part of #123): reads a local module ZIP without extracting or running it and prints a JSON report. Blocks on path traversal and other unsafe names, duplicate entries, symlinks and special files, encrypted or non-deflate entries, a missing, nested or malformed `module.prop`, a SHA-256 mismatch, or a `versionCode` that differs from the catalog snapshot. Lists the scripts a root manager would run as root and what else the module changes. Limits: 512 MiB archive, 10,000 entries, 1 GiB uncompressed; every entry's CRC is checked.
+- `core/module_archive.py`, `tests/test_module_archive.py` (15 tests). `install_authorized` is always false. Not run against a real module from a repository or on a phone.
+
 ### Custom Recovery zip download no longer stores an HTML page (2026-12-23)
 - `RecoveryFetcher.downloadChecked` counted a body as a zip when the library name ended in `.zip`. PitchBlack and TWRP installer zips use that name and often have no published checksum, and dl.twrp.me returns the file's HTML page (HTTP 200) when the Referer is missing. That page passed the check and replaced the good zip already in the library.
 - The body is now accepted only when its leading bytes are `ANDROID!` or a zip local-file header (`PK\x03\x04`); the name is not evidence. `RecoveryPlanner.isAndroidImage` / `isZipLocalHeader` (+1 test). Fix first written by the Cursor bot in #100 (Oct 29), ported onto current main. Not run on a phone or a desktop window.

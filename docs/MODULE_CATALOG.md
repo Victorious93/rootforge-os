@@ -25,6 +25,51 @@ closure resolved, 1 means the file/schema/arguments failed validation (argparse 
 and 3 means a plan was blocked by absent, ambiguous, cyclic or incompatible dependencies.
 Existing CLI module audit logging remains in place.
 
+## Inspecting a module ZIP
+
+```sh
+python3 -m rootforge.core.cli module inspect /path/to/module.zip
+python3 -m rootforge.core.cli module inspect /path/to/module.zip \
+  --sha256 <expected 64-hex digest> --catalog /path/to/modules.json
+```
+
+`module inspect` reads one local ZIP and prints a JSON report. It never extracts the archive to
+disk and never runs anything in it. Exit status 0 means no blockers, 3 means at least one
+blocker, 1 means the file is not a bounded, intact ZIP (or the arguments or catalog are bad).
+
+Checked (any of these is a **blocker**):
+
+- Entry names: absolute paths, drive letters, backslashes, `..`, `.` or empty path parts,
+  control characters, names over 1,024 characters, and two entries with the same name.
+- Entry types: symlinks and other special files (Unix mode bits), encrypted entries, and any
+  compression other than stored or deflate.
+- `module.prop`: must be at the archive root (a nested copy is reported, the common
+  "zipped the folder" mistake), UTF-8, at most 64 KiB, `key=value` lines, no key set twice,
+  no control characters in values, an `id` that passes RootForge's module-ID rule and a
+  whole-number `versionCode`.
+- `--sha256`: the archive's SHA-256 must equal it.
+- `--catalog`: the snapshot must hold a valid entry for `module.prop`'s `id`, and its current
+  `versionCode` must match (a different `version` text is a warning).
+
+Warnings: names that differ only by letter case, set-user-ID / set-group-ID bits, CR line
+endings in `module.prop` or any `.sh`, missing `name` / `version` / `author` / `description`,
+and an `updateJson` that is not `https://`.
+
+Hard limits (exit 1): 512 MiB archive, 10,000 entries, 1 GiB uncompressed in total. Every
+entry is decompressed once in memory with a running byte budget, so a CRC or size that does
+not match the data fails the whole read. The report lists the scripts a root manager would run
+as root (`update-binary`, `customize.sh`, `post-fs-data.sh`, `post-mount.sh`, `service.sh`,
+`boot-completed.sh`, `action.sh`, `uninstall.sh`) and what else changes the system
+(`system.prop`, `sepolicy.rule`, `system/` and other partition overlays, `zygisk/`, `webroot/`).
+
+`install_authorized` is always false. A clean report is not a security review of the scripts:
+it says the archive is well-formed, matches what you expected and what it would run, not that
+what it runs is safe.
+
+Not changed: `module lint` on a ZIP still runs `unzip -o` into a temporary directory with no
+size limit (Info-ZIP itself skips `..` and leading `/`). Running `module inspect` first is the
+bounded check; replacing that unzip is a separate change.
+
 ## Supported metadata
 
 An MRepo-style v1 snapshot with repository `id`, `name`, `metadata.version = 1`, and `modules[]`;
@@ -82,7 +127,7 @@ No physical Android test or Android app build is claimed for this CLI-only slice
 
 1. Finish pinned upstream source/license review before importing any code.
 2. Add explicit repository configuration, authenticated/pinned refresh and atomic offline cache.
-3. Add archive inspection, artifact digest verification, conflict planning and installed-state reconciliation.
+3. ~~Archive inspection~~ and digest check of a local file: done (`module inspect`, 2026-12-24). Still open: verified downloads, conflict planning and installed-state reconciliation.
 4. Extend shared Kotlin core and the Android UI rather than copying CLI code or exposing arbitrary shell.
 5. Add typed capability/plan operations to RootForge's existing paired bridge, DCA,
    VictorSuite and VictorLinux; keep all actual device changes bound to explicit local approval.
