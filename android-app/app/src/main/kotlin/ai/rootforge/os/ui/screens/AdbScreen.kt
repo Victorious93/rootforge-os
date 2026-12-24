@@ -164,6 +164,8 @@ fun AdbScreen(state: AppUiState, actions: AppActions) {
 
         PermissionAuditCard(state, actions)
 
+        AppListExportCard(state, actions)
+
         IntegrityCheckupCard(state, actions)
 
         if (state.portForward) {
