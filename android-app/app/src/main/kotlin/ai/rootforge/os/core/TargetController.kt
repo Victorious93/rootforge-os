@@ -659,6 +659,19 @@ class TargetController(
         list
     }
 
+    /** Writes every package on the phone (user or maker, enabled, version, installer) to a CSV in the library. Read-only on the phone. */
+    suspend fun adbExportApps(): Result<LibraryFile> = operation("Export app list") {
+        log.command("adb shell pm list packages -f -i -U --show-versioncode; pm list packages -3; pm list packages -d")
+        val apps = ai.rootforge.os.apps.AppInventory.parse(requireAdb().shell(ai.rootforge.os.apps.AppInventory.COMMAND, timeoutMs = 60_000).output)
+        if (apps.isEmpty()) throw IOException("The phone gave no package list RootForge could read.")
+        val dest = library.fileFor(ai.rootforge.os.apps.AppInventory.fileName(System.currentTimeMillis()))
+        dest.writeText(ai.rootforge.os.apps.AppInventory.csv(apps))
+        library.refresh()
+        log.info(ai.rootforge.os.apps.AppInventory.summary(apps))
+        log.info("Saved the list to the library as ${dest.name}.")
+        LibraryFile(dest.name, dest)
+    }
+
     /** Addresses, Wi-Fi link and an internet and name-lookup test, run on the phone. Read-only. */
     suspend fun adbNetwork(): Result<ai.rootforge.os.network.NetworkReport> = operation("Network check-up") {
         log.command("adb shell ip -o addr; dumpsys wifi | grep mWifiInfo; ping -c 3 1.1.1.1; ping -c 1 dns.google")
