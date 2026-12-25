@@ -124,6 +124,18 @@ interface AppActions {
     fun importBuildCatalog()
     fun clearBuildCatalog()
 
+    /** Reads the module listings kept on this device; [then] gets them. */
+    fun moduleListingsKept(then: (List<ai.rootforge.os.module.KeptListing>) -> Unit)
+    /** Fetches a repository's modules.json over https and keeps it if valid. Only on an explicit tap. */
+    fun moduleListingRefresh(url: String, then: (ai.rootforge.os.module.KeptListing) -> Unit)
+    /** Downloads a listed module into the library, only with the user's SHA-256 and a passing zip check. */
+    fun moduleListingDownload(
+        listing: ai.rootforge.os.module.ModuleListing,
+        moduleId: String,
+        sha256: String,
+        then: (LibraryFile) -> Unit,
+    )
+
     fun adbShell(command: String)
     fun adbReboot(target: String)
     fun adbInstall(file: LibraryFile)
@@ -348,6 +360,14 @@ object NoopActions : AppActions {
     override fun downloadBuildCatalog() = Unit
     override fun importBuildCatalog() = Unit
     override fun clearBuildCatalog() = Unit
+    override fun moduleListingsKept(then: (List<ai.rootforge.os.module.KeptListing>) -> Unit) = Unit
+    override fun moduleListingRefresh(url: String, then: (ai.rootforge.os.module.KeptListing) -> Unit) = Unit
+    override fun moduleListingDownload(
+        listing: ai.rootforge.os.module.ModuleListing,
+        moduleId: String,
+        sha256: String,
+        then: (LibraryFile) -> Unit,
+    ) = Unit
     override fun adbShell(command: String) = Unit
     override fun adbReboot(target: String) = Unit
     override fun adbInstall(file: LibraryFile) = Unit

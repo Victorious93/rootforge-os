@@ -30,6 +30,9 @@ import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
 import java.net.URI
+import ai.rootforge.os.module.KeptListing
+import ai.rootforge.os.module.ModuleListing
+import ai.rootforge.os.module.ModuleListingStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -40,6 +43,7 @@ class DesktopActions(
     private val settings: DesktopSettings,
     private val buildCatalog: BuildCatalogStore,
     private val scope: CoroutineScope,
+    private val moduleListings: ModuleListingStore,
     private val onFingerprint: () -> String,
 ) : AppActions {
     private val log get() = controller.log
@@ -87,6 +91,43 @@ class DesktopActions(
     override fun clearBuildCatalog() {
         buildCatalog.clear()
         log.info("Removed the stored build catalog")
+    }
+
+    override fun moduleListingsKept(then: (List<KeptListing>) -> Unit) {
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { moduleListings.kept() } }
+                .onSuccess { then(it) }
+                .onFailure { log.error("Could not read kept module listings: ${it.message}") }
+        }
+    }
+
+    override fun moduleListingRefresh(url: String, then: (KeptListing) -> Unit) {
+        scope.launch {
+            log.info("Refreshing module listing from $url")
+            runCatching { withContext(Dispatchers.IO) { moduleListings.refresh(url) } }
+                .onSuccess {
+                    log.info("Kept ${it.listing.repositoryName}: ${it.listing.modules.size} modules, ${it.listing.rejected.size} set aside (sha256 ${it.listing.sha256})")
+                    then(it)
+                }
+                .onFailure { log.error("Listing refresh failed: ${it.message}") }
+        }
+    }
+
+    override fun moduleListingDownload(listing: ModuleListing, moduleId: String, sha256: String, then: (LibraryFile) -> Unit) {
+        scope.launch {
+            val module = listing.find(moduleId)
+            if (module == null) { log.error("$moduleId is not in ${listing.repositoryName}"); return@launch }
+            val name = ModuleListingStore.libraryName(module)
+            log.info("Downloading $name from ${java.net.URI(module.zipUrl).host}")
+            runCatching {
+                withContext(Dispatchers.IO) { moduleListings.download(listing, moduleId, sha256, controller.library.fileFor(name)) }
+            }.onSuccess { report ->
+                controller.library.refresh()
+                log.info("Kept $name: SHA-256 matched and the zip check passed")
+                report.summaryLines().forEach { log.info(it) }
+                controller.library.get(name)?.let(then)
+            }.onFailure { log.error("Module download failed: ${it.message}") }
+        }
     }
 
     override fun adbShell(command: String) { scope.launch { controller.adbShell(command) } }
