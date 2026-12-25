@@ -36,6 +36,8 @@ import ai.rootforge.os.recovery.RecoveryInstaller
 import ai.rootforge.os.recovery.RecoveryProbe
 import ai.rootforge.os.recovery.RecoverySource
 import ai.rootforge.os.recovery.RootSession
+import ai.rootforge.os.module.ModuleArchiveCheck
+import ai.rootforge.os.module.ModuleArchiveReport
 import ai.rootforge.os.module.ModuleBuilder
 import ai.rootforge.os.module.ModuleSpec
 import ai.rootforge.os.root.BootImageInfo
@@ -1665,13 +1667,15 @@ class TargetController(
 
     suspend fun installModuleOnTarget(zip: LibraryFile, manager: RootManager): Result<String> = operation("Install ${zip.name} via ${manager.label}") {
         val conn = requireAdb()
+        val check = checkModuleZip(zip)
         val approved = approvals.request(
             title = "Install ${zip.name} as root",
             lines = listOf(
                 "Module zip: ${zip.name} (${humanSize(zip.size)})",
-                "SHA-256: ${FileDigest.sha256Hex(zip.file)}",
+                "SHA-256: ${check.sha256}",
                 "Installed through: ${manager.label}",
-                "A module runs scripts as root on the target at install and at every boot. RootForge cannot check what is inside it.",
+            ) + check.summaryLines() + listOf(
+                "A module runs scripts as root on the target at install and at every boot. The zip check does not review what they do.",
                 "Only continue for a module you built or trust. A bad module can cause a bootloop.",
             ),
             phrase = "INSTALL MODULE",
@@ -1688,6 +1692,21 @@ class TargetController(
         conn.shell("rm -f $remote")
         if (r.exitCode != 0) throw IOException("Module install exited with ${r.exitCode}. Is ${manager.label} active and root granted to shell?")
         r.output
+    }
+
+    /**
+     * Runs [ModuleArchiveCheck] on a library zip and refuses the install on any blocker,
+     * before an approval dialog is shown or anything is copied or pushed.
+     */
+    private fun checkModuleZip(zip: LibraryFile): ModuleArchiveReport {
+        val check = ModuleArchiveCheck.inspect(zip.file)
+        if (!check.ok) {
+            check.blockers.forEach { log.warn("Module zip check: $it") }
+            throw IOException(check.refusal(zip.name))
+        }
+        log.info("Module zip check passed for ${zip.name}: ${check.entries} entries, sha256 ${check.sha256}")
+        check.warnings.forEach { log.warn("Module zip check: $it") }
+        return check
     }
 
     // ----- this-phone modules (su on the host phone) --------------------------------------------------
@@ -1717,8 +1736,8 @@ class TargetController(
     suspend fun installModuleLocally(zip: LibraryFile, manager: RootManager, dryRun: Boolean): Result<String> =
         operation(if (dryRun) "Dry-run ${zip.name} on this phone" else "Install ${zip.name} on this phone via ${manager.label}") {
             if (!zip.file.isFile) throw IOException("${zip.name} is not in the library.")
-            val sha = FileDigest.sha256Hex(zip.file)
-            val plan = LocalModules.plan(zip.file.absolutePath, zip.name, zip.size, sha, manager)
+            val check = checkModuleZip(zip)
+            val plan = LocalModules.plan(zip.file.absolutePath, zip.name, zip.size, check.sha256, manager, check)
             plan.dryRunLines.forEach { log.info(it) }
             if (dryRun) {
                 log.command(plan.displayCommand)
