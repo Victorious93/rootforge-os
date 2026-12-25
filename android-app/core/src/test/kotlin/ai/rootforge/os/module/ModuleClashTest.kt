@@ -75,4 +75,24 @@ class ModuleClashTest {
         assertTrue(ModuleClash.NONE in ModuleClash.withClashes(plan.approvalLines, emptyList()))
         assertTrue(ModuleClash.DRY_RUN_NOTE in plan.dryRunLines)
     }
+
+    @Test
+    fun usbTargetLinesAndListingResult() {
+        val lines = listOf("Module zip: m.zip", "SHA-256: x", "Installed through: Magisk", "Runs as root: service.sh")
+        val hit = ModuleClashHit("busybox", true, 1, listOf("system/xbin/ls"))
+        assertEquals(hit.line(), ModuleClash.withClashes(lines, listOf(hit))[3])
+        assertEquals(ModuleClash.NONE, ModuleClash.withClashes(listOf("a"), emptyList())[1])
+
+        val f = File(tmp.root, "z.zip")
+        ZipOutputStream(f.outputStream()).use { z ->
+            z.putNextEntry(ZipEntry("module.prop")); z.write("id=busybox\nversionCode=2\n".toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("system/xbin/ls")); z.write("x".toByteArray()); z.closeEntry()
+        }
+        val check = ModuleArchiveCheck.inspect(f)
+        val out = "on busybox/system/xbin/ls\non toybox/system/xbin/ls\n"
+        assertEquals(listOf("toybox"), ModuleClash.fromListing(check, out, 0)!!.map { it.moduleId })
+        assertEquals(null, ModuleClash.fromListing(check, out, 1))
+        assertEquals(null, ModuleClash.fromListing(check, out, null))
+        assertTrue(ModuleClash.ADB_SHELL_COMMAND.startsWith("su -c '"))
+    }
 }
