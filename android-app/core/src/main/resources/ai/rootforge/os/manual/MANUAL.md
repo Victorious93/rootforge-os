@@ -508,7 +508,7 @@ Three tabs.
 1. This phone must already be rooted (Magisk, KernelSU or APatch). RootForge auto-detects the manager; override the dropdown if it is wrong.
 2. **List installed modules** is read-only (`/data/adb/modules`). It asks for root once. If a module listing is kept (Repositories tab), each module also shows a **Listing** line: update listed, same as listing, newer than listing, listings differ, versionCode unreadable, or not in a kept listing. It compares module id and `versionCode` only, so a matching id does not prove it is the same module. Nothing is updated from here.
 3. Pick a zip. The SHA-256, the **Zip check** result and the `su` command are shown. Dry-run is on by default: the tap only logs the command.
-4. Turn dry-run off and type `INSTALL MODULE` to run `magisk --install-module`, `ksud module install` or `apd module install`. A zip that fails the check is refused before this step. RootForge does **not** reboot.
+4. Turn dry-run off and type `INSTALL MODULE` to run `magisk --install-module`, `ksud module install` or `apd module install`. A zip that fails the check is refused before this step. Before the confirmation, RootForge lists the files under each installed module's `system/` folder (read-only, through `su`) and the dialog names any other module that replaces the same files, or a folder the zip replaces with a `.replace` file. When two modules replace the same file only one copy takes effect, and RootForge does not choose which. A clash is a warning, not a refusal. The dry run does not call `su`, so it does not run this check. RootForge does **not** reboot.
 5. **Reboot this phone** is a separate button. LSPosed modules are APKs: use ADB → Install APK.
 
 **Module zip check**

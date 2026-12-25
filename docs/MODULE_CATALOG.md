@@ -207,11 +207,22 @@ listing. Read-only and a hint only: an id match does not prove it is the same mo
 downloaded or installed from this view. The desktop app has no installed-module list, so it has no
 comparison.
 
+## File clashes before an install on this phone
+
+Before the `INSTALL MODULE` confirmation on the Android app's This phone tab, `:core`
+`ModuleClash.FILES_SCRIPT` lists every non-directory under each installed module's `system/`
+(through `su`, read-only; modules marked for removal are skipped) and `ModuleClash.find` compares it
+with the zip's entries. A clash is the same path in both, a file inside a folder the other module
+claims with `.replace`, or two `.replace` folders that overlap. The installed module with the zip's own
+id is the one being updated and is skipped. Clashes are warnings in the dialog and the log; they do not
+block the install. Not covered: the dry run (it does not call `su`), installs to a USB target, files
+outside `system/`, and what a module's scripts change at boot.
+
 ## Remaining #123 work
 
 1. Finish pinned upstream source/license review before importing any code.
 2. ~~Repository refresh and atomic offline cache~~: done (`module refresh`, `module fetch`, 2026-12-24). A listing is https plus a full parse, not signed; no repository config file yet.
-3. ~~Archive inspection~~ and digest check of a local file: done (`module inspect`, 2026-12-24). ~~Verified downloads~~ into an offline cache: done (`module fetch`, checksum required, 2026-12-24). ~~Installed-state comparison with kept listings~~: done on the Android This phone tab (2026-12-25). Still open: conflict planning.
+3. ~~Archive inspection~~ and digest check of a local file: done (`module inspect`, 2026-12-24). ~~Verified downloads~~ into an offline cache: done (`module fetch`, checksum required, 2026-12-24). ~~Installed-state comparison with kept listings~~: done on the Android This phone tab (2026-12-25). ~~File-clash warning before an install on this phone~~: done (2026-12-25). Still open: clash check for USB-target installs.
 4. ~~Zip check in the shared Kotlin core and the install paths~~: done (2026-12-24). ~~Listing refresh, search and checksum-required download in the apps~~: done (2026-12-25).
 5. Add typed capability/plan operations to RootForge's existing paired bridge, DCA,
    VictorSuite and VictorLinux; keep all actual device changes bound to explicit local approval.

@@ -37,6 +37,8 @@ import ai.rootforge.os.recovery.RecoveryProbe
 import ai.rootforge.os.recovery.RecoverySource
 import ai.rootforge.os.recovery.RootSession
 import ai.rootforge.os.module.ModuleArchiveCheck
+import ai.rootforge.os.module.ModuleClash
+import ai.rootforge.os.module.ModuleClashHit
 import ai.rootforge.os.module.ModuleArchiveReport
 import ai.rootforge.os.module.ModuleBuilder
 import ai.rootforge.os.module.ModuleSpec
@@ -1744,10 +1746,11 @@ class TargetController(
                 log.info("Dry run finished. Nothing was installed and this phone was not rebooted.")
                 return@operation plan.displayCommand
             }
-            requireLocalSu()
+            val session = requireLocalSu()
+            val clashes = localModuleClashes(session, check)
             val approved = approvals.request(
                 title = "Install ${zip.name} as root on this phone",
-                lines = plan.approvalLines,
+                lines = ModuleClash.withClashes(plan.approvalLines, clashes),
                 phrase = "INSTALL MODULE",
             )
             if (!approved) throw IOException("Install was not confirmed; nothing was installed on this phone.")
@@ -1763,6 +1766,21 @@ class TargetController(
             log.info("Install finished. RootForge did not reboot; use Reboot this phone if the manager asks for it.")
             r.output
         }
+
+    /**
+     * Lists the files under each installed module's system/ (read-only, through su) and returns the
+     * modules that replace any of the same paths as [check]'s zip. Null when the list could not be read.
+     */
+    private fun localModuleClashes(session: ProcessRootSession, check: ModuleArchiveReport): List<ModuleClashHit>? {
+        val r = session.su(ModuleClash.FILES_SCRIPT, 30_000)
+        if (!r.ok) {
+            log.warn("${ModuleClash.NOT_CHECKED} (exit ${r.exitCode})")
+            return null
+        }
+        val hits = ModuleClash.find(check.moduleProp["id"], check.files, ModuleClash.parseFiles(r.output))
+        if (hits.isEmpty()) log.info(ModuleClash.NONE) else hits.forEach { log.warn(it.line()) }
+        return hits
+    }
 
     suspend fun rebootThisPhone(): Result<Unit> = operation("Reboot this phone") {
         val session = requireLocalSu()
