@@ -506,7 +506,7 @@ Three tabs.
 **Install a module on this phone** (Android APK, This phone tab)
 
 1. This phone must already be rooted (Magisk, KernelSU or APatch). RootForge auto-detects the manager; override the dropdown if it is wrong.
-2. **List installed modules** is read-only (`/data/adb/modules`). It asks for root once.
+2. **List installed modules** is read-only (`/data/adb/modules`). It asks for root once. If a module listing is kept (Repositories tab), each module also shows a **Listing** line: update listed, same as listing, newer than listing, listings differ, versionCode unreadable, or not in a kept listing. It compares module id and `versionCode` only, so a matching id does not prove it is the same module. Nothing is updated from here.
 3. Pick a zip. The SHA-256, the **Zip check** result and the `su` command are shown. Dry-run is on by default: the tap only logs the command.
 4. Turn dry-run off and type `INSTALL MODULE` to run `magisk --install-module`, `ksud module install` or `apd module install`. A zip that fails the check is refused before this step. RootForge does **not** reboot.
 5. **Reboot this phone** is a separate button. LSPosed modules are APKs: use ADB → Install APK.

@@ -197,11 +197,21 @@ a download goes to the library rather than the offline cache, redirects are foll
 HTTP client and refused if they end on a non-https address, and a JSON object with a repeated key keeps
 the last value instead of being refused.
 
+## Installed modules against the listings
+
+On the Android app's This phone tab, **List installed modules** is compared with every kept listing by
+`:core` `ModuleUpdates.compare`: same module id, then the installed `module.prop` `versionCode` against
+the listing's current release. States: update listed, same as listing, newer than listing, listings
+differ (two kept listings advertise different versionCodes), versionCode unreadable, not in a kept
+listing. Read-only and a hint only: an id match does not prove it is the same module, and nothing is
+downloaded or installed from this view. The desktop app has no installed-module list, so it has no
+comparison.
+
 ## Remaining #123 work
 
 1. Finish pinned upstream source/license review before importing any code.
 2. ~~Repository refresh and atomic offline cache~~: done (`module refresh`, `module fetch`, 2026-12-24). A listing is https plus a full parse, not signed; no repository config file yet.
-3. ~~Archive inspection~~ and digest check of a local file: done (`module inspect`, 2026-12-24). ~~Verified downloads~~ into an offline cache: done (`module fetch`, checksum required, 2026-12-24). Still open: conflict planning and installed-state reconciliation.
+3. ~~Archive inspection~~ and digest check of a local file: done (`module inspect`, 2026-12-24). ~~Verified downloads~~ into an offline cache: done (`module fetch`, checksum required, 2026-12-24). ~~Installed-state comparison with kept listings~~: done on the Android This phone tab (2026-12-25). Still open: conflict planning.
 4. ~~Zip check in the shared Kotlin core and the install paths~~: done (2026-12-24). ~~Listing refresh, search and checksum-required download in the apps~~: done (2026-12-25).
 5. Add typed capability/plan operations to RootForge's existing paired bridge, DCA,
    VictorSuite and VictorLinux; keep all actual device changes bound to explicit local approval.
