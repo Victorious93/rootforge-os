@@ -14,6 +14,7 @@ import ai.rootforge.os.module.ModuleRepo
 import ai.rootforge.os.module.ModuleRepos
 import ai.rootforge.os.module.RepoKind
 import ai.rootforge.os.module.ModuleSpec
+import ai.rootforge.os.module.ModuleUpdates
 import ai.rootforge.os.module.ModuleTarget
 import ai.rootforge.os.root.RootManager
 import ai.rootforge.os.ui.ActionButton
@@ -301,12 +302,22 @@ private fun ThisPhoneTab(
         localManager.caveat?.let { NoticeCard(it) }
     }
 
+    var keptListings by remember { mutableStateOf<List<KeptListing>>(emptyList()) }
+    LaunchedEffect(state.localModules) { actions.moduleListingsKept { keptListings = it } }
     ForgeCard("Installed modules", "Read-only list of /data/adb/modules", Icons.Filled.Search) {
         ActionButton("List installed modules", Icons.Filled.Search, enabled = idle) { actions.listLocalModules() }
         when {
             !state.localListed -> Text("Nothing listed yet. Listing asks for root once.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             state.localModules.isEmpty() -> Text("No modules in ${LocalModules.MODULES_DIR}.", style = MaterialTheme.typography.bodySmall)
-            else -> state.localModules.forEach { ModuleRow(it) }
+            else -> {
+                val statuses = remember(state.localModules, keptListings) { ModuleUpdates.compare(state.localModules, keptListings) }
+                statuses.forEach { ModuleRow(it.installed, if (keptListings.isEmpty()) null else it.summary()) }
+                Text(
+                    if (keptListings.isEmpty()) "Refresh a module listing on the Repositories tab to see which modules have a newer release listed."
+                    else "Compared by module id and versionCode with ${keptListings.size} kept listing(s). A matching id does not prove it is the same module. Nothing is updated from here.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 
@@ -351,7 +362,7 @@ private fun ThisPhoneTab(
 }
 
 @Composable
-private fun ModuleRow(module: InstalledModule) {
+private fun ModuleRow(module: InstalledModule, listingNote: String? = null) {
     val flags = buildList {
         add(if (module.enabled) "enabled" else "disabled")
         if (module.updatePending) add("update pending")
@@ -361,6 +372,7 @@ private fun ModuleRow(module: InstalledModule) {
     if (module.description.isNotBlank()) {
         Text(module.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    listingNote?.let { Text("Listing: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
 }
 
 @Composable

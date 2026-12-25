@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Installed modules compared with listings (2026-12-25)
+- Android app, Modules → This phone: after **List installed modules**, each module shows a **Listing** line when a module listing is kept: update listed, same as listing, newer than listing, listings differ, versionCode unreadable, or not in a kept listing. Compared by module id and `versionCode`; read-only, nothing is updated.
+- `:core` `ModuleUpdates`, 2 new tests. Manual updated (docs and in-app Help). Not run on a phone.
+
 ### Module listings in the app (2026-12-25)
 - Android app and desktop app, Modules → Repositories: new **Module listing** card. **Refresh listing** downloads a repository's `modules.json` over https on a tap and keeps it only if it is a valid listing (the old copy stays if a refresh fails; the same repository id from another address is refused). Search the listing, pick a module, type its SHA-256, and **Download to library** keeps the zip only if the checksum matches, the module zip check passes and `module.prop` matches the listing's id and `versionCode`. Nothing is installed by the download.
 - `:core` `ModuleListingParser` / `ModuleListingStore` (Kotlin port of `rootforge module refresh` and `module fetch`), 5 new tests. Manual updated (docs and in-app Help). Not run on a phone or a desktop window.
