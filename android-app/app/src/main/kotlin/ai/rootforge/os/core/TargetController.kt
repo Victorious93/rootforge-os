@@ -1670,15 +1670,22 @@ class TargetController(
     suspend fun installModuleOnTarget(zip: LibraryFile, manager: RootManager): Result<String> = operation("Install ${zip.name} via ${manager.label}") {
         val conn = requireAdb()
         val check = checkModuleZip(zip)
+        log.info("Reading installed module files on the target to check for clashes (read-only; the target may ask to allow root for the shell).")
+        log.command("adb shell ${ModuleClash.ADB_SHELL_COMMAND}")
+        val listing = conn.shell(ModuleClash.ADB_SHELL_COMMAND, timeoutMs = 30_000)
+        val clashes = reportClashes(ModuleClash.fromListing(check, listing.output, listing.exitCode), listing.exitCode)
         val approved = approvals.request(
             title = "Install ${zip.name} as root",
-            lines = listOf(
-                "Module zip: ${zip.name} (${humanSize(zip.size)})",
-                "SHA-256: ${check.sha256}",
-                "Installed through: ${manager.label}",
-            ) + check.summaryLines() + listOf(
-                "A module runs scripts as root on the target at install and at every boot. The zip check does not review what they do.",
-                "Only continue for a module you built or trust. A bad module can cause a bootloop.",
+            lines = ModuleClash.withClashes(
+                listOf(
+                    "Module zip: ${zip.name} (${humanSize(zip.size)})",
+                    "SHA-256: ${check.sha256}",
+                    "Installed through: ${manager.label}",
+                ) + check.summaryLines() + listOf(
+                    "A module runs scripts as root on the target at install and at every boot. The zip check does not review what they do.",
+                    "Only continue for a module you built or trust. A bad module can cause a bootloop.",
+                ),
+                clashes,
             ),
             phrase = "INSTALL MODULE",
         )
@@ -1773,12 +1780,15 @@ class TargetController(
      */
     private fun localModuleClashes(session: ProcessRootSession, check: ModuleArchiveReport): List<ModuleClashHit>? {
         val r = session.su(ModuleClash.FILES_SCRIPT, 30_000)
-        if (!r.ok) {
-            log.warn("${ModuleClash.NOT_CHECKED} (exit ${r.exitCode})")
-            return null
+        return reportClashes(ModuleClash.fromListing(check, r.output, r.exitCode), r.exitCode)
+    }
+
+    private fun reportClashes(hits: List<ModuleClashHit>?, exitCode: Int?): List<ModuleClashHit>? {
+        when {
+            hits == null -> log.warn("${ModuleClash.NOT_CHECKED} (exit ${exitCode ?: "unknown"})")
+            hits.isEmpty() -> log.info(ModuleClash.NONE)
+            else -> hits.forEach { log.warn(it.line()) }
         }
-        val hits = ModuleClash.find(check.moduleProp["id"], check.files, ModuleClash.parseFiles(r.output))
-        if (hits.isEmpty()) log.info(ModuleClash.NONE) else hits.forEach { log.warn(it.line()) }
         return hits
     }
 

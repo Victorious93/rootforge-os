@@ -34,6 +34,7 @@ import ai.rootforge.os.recovery.RecoverySource
 import ai.rootforge.os.recovery.RootSession
 import ai.rootforge.os.recovery.RootShellResult
 import ai.rootforge.os.module.ModuleArchiveCheck
+import ai.rootforge.os.module.ModuleClash
 import ai.rootforge.os.module.ModuleBuilder
 import ai.rootforge.os.module.ModuleSpec
 import ai.rootforge.os.root.BootImageInfo
@@ -1509,15 +1510,27 @@ class HostController(
             }
             log.info("Module zip check passed for ${zip.name}: ${check.entries} entries, sha256 ${check.sha256}")
             check.warnings.forEach { log.warn("Module zip check: $it") }
+            log.info("Reading installed module files on the target to check for clashes (read-only; the target may ask to allow root for the shell).")
+            log.command("adb shell ${ModuleClash.ADB_SHELL_COMMAND}")
+            val listing = adb(listOf("shell", ModuleClash.ADB_SHELL_COMMAND), 30_000)
+            val clashes = ModuleClash.fromListing(check, listing.stdout, listing.exit)
+            when {
+                clashes == null -> log.warn("${ModuleClash.NOT_CHECKED} (exit ${listing.exit})")
+                clashes.isEmpty() -> log.info(ModuleClash.NONE)
+                else -> clashes.forEach { log.warn(it.line()) }
+            }
             val approved = approvals.request(
                 title = "Install ${zip.name} as root",
-                lines = listOf(
-                    "Module zip: ${zip.name} (${humanSize(zip.size)})",
-                    "SHA-256: ${check.sha256}",
-                    "Installed through: ${manager.label}",
-                ) + check.summaryLines() + listOf(
-                    "A module runs scripts as root on the target at install and at every boot. The zip check does not review what they do.",
-                    "Only continue for a module you built or trust. A bad module can cause a bootloop.",
+                lines = ModuleClash.withClashes(
+                    listOf(
+                        "Module zip: ${zip.name} (${humanSize(zip.size)})",
+                        "SHA-256: ${check.sha256}",
+                        "Installed through: ${manager.label}",
+                    ) + check.summaryLines() + listOf(
+                        "A module runs scripts as root on the target at install and at every boot. The zip check does not review what they do.",
+                        "Only continue for a module you built or trust. A bad module can cause a bootloop.",
+                    ),
+                    clashes,
                 ),
                 phrase = "INSTALL MODULE",
             )

@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### File-clash warning for USB-target module installs (2026-12-25)
+- Android app and desktop app, Modules → install to a USB target: before the `INSTALL MODULE` confirmation, RootForge lists the installed modules' `system/` files on the target (`adb shell su -c`, read-only) and names any module that replaces the same files. If the list cannot be read, the dialog says the check did not run. A warning, not a refusal.
+- `:core` `ModuleClash.fromListing` / `ADB_SHELL_COMMAND`, 1 new test. Not run on a phone or a desktop window.
+
 ### File-clash warning before a module install (2026-12-25)
 - Android app, Modules → This phone: before the `INSTALL MODULE` confirmation, RootForge lists the files under each installed module's `system/` folder (read-only, through `su`) and the dialog names any other module that replaces the same files or a folder the zip replaces with `.replace`. A warning, not a refusal. The dry run does not run this check; USB-target installs are not covered yet.
 - `:core` `ModuleClash`, `ModuleArchiveReport.files`, 4 new tests. Manual updated (docs and in-app Help). Not run on a phone.

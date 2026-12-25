@@ -499,7 +499,7 @@ Three tabs.
 
 1. The target must already have a root manager.
 2. Pick the zip (built here or imported).
-3. RootForge checks the zip first (see **Module zip check** below). A zip that fails is not pushed.
+3. RootForge checks the zip first (see **Module zip check** below). A zip that fails is not pushed. It then lists the files under each installed module's `system/` folder on the target (`adb shell su -c`, read-only; the target may ask to allow root for the shell) and the confirmation names any module that replaces the same files. If the list cannot be read, the dialog says the clash check did not run.
 4. Type `INSTALL MODULE`. The dialog shows the zip's SHA-256, the scripts that will run as root and any warnings.
 5. RootForge pushes the zip and asks the manager to install it.
 
