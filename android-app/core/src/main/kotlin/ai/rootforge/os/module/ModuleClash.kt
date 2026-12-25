@@ -74,9 +74,21 @@ object ModuleClash {
             hits.isEmpty() -> listOf(NONE)
             else -> hits.map { it.line() } + NOTE
         }
-        val at = lines.indexOfFirst { it.startsWith("Command: ") }.let { if (it < 0) lines.size else it + 1 }
+        val anchor = lines.indexOfFirst { it.startsWith("Command: ") }
+            .takeIf { it >= 0 } ?: lines.indexOfFirst { it.startsWith("Installed through: ") }
+        val at = if (anchor < 0) lines.size else anchor + 1
         return lines.take(at) + extra + lines.drop(at)
     }
+
+    /** `su -c '<FILES_SCRIPT>'` for `adb shell` on a USB target. */
+    val ADB_SHELL_COMMAND: String get() = LocalModules.suShell(FILES_SCRIPT)
+
+    /**
+     * Clashes for [check]'s zip from the output of [FILES_SCRIPT], or null when the listing did not
+     * finish with exit code 0 (no su, denied, or the stream closed early).
+     */
+    fun fromListing(check: ModuleArchiveReport, output: String, exitCode: Int?): List<ModuleClashHit>? =
+        if (exitCode != 0) null else find(check.moduleProp["id"], check.files, parseFiles(output))
 
     /** Clashes between the zip's [zipFiles] (archive entry names) and the other installed modules. */
     fun find(zipId: String?, zipFiles: Collection<String>, installed: Map<String, Pair<Boolean, Set<String>>>): List<ModuleClashHit> {
