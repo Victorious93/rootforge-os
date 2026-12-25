@@ -499,16 +499,21 @@ Three tabs.
 
 1. The target must already have a root manager.
 2. Pick the zip (built here or imported).
-3. Type `INSTALL MODULE`. The dialog shows the zip's SHA-256.
-4. RootForge pushes the zip and asks the manager to install it.
+3. RootForge checks the zip first (see **Module zip check** below). A zip that fails is not pushed.
+4. Type `INSTALL MODULE`. The dialog shows the zip's SHA-256, the scripts that will run as root and any warnings.
+5. RootForge pushes the zip and asks the manager to install it.
 
 **Install a module on this phone** (Android APK, This phone tab)
 
 1. This phone must already be rooted (Magisk, KernelSU or APatch). RootForge auto-detects the manager; override the dropdown if it is wrong.
 2. **List installed modules** is read-only (`/data/adb/modules`). It asks for root once.
-3. Pick a zip. The SHA-256 and the `su` command are shown. Dry-run is on by default: the tap only logs the command.
-4. Turn dry-run off and type `INSTALL MODULE` to run `magisk --install-module`, `ksud module install` or `apd module install`. RootForge does **not** reboot.
+3. Pick a zip. The SHA-256, the **Zip check** result and the `su` command are shown. Dry-run is on by default: the tap only logs the command.
+4. Turn dry-run off and type `INSTALL MODULE` to run `magisk --install-module`, `ksud module install` or `apd module install`. A zip that fails the check is refused before this step. RootForge does **not** reboot.
 5. **Reboot this phone** is a separate button. LSPosed modules are APKs: use ADB → Install APK.
+
+**Module zip check**
+
+Before any module install (USB target, this phone, or the desktop app), RootForge reads the zip without unpacking it or running anything in it. It refuses a zip with unsafe file paths (such as `../`), duplicate files, links or other special files, encryption, an unusual compression method, a damaged file (bad CRC or wrong sizes), or a missing, misplaced or badly formed `module.prop`. It lists the scripts the root manager will run as root and warns about Windows line endings, missing `module.prop` fields and an `updateJson` that is not https. The check is about the zip being well formed; it does not review what the scripts do. The same rules are in the CLI as `rootforge module inspect`.
 
 **Repositories**
 

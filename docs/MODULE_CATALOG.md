@@ -69,6 +69,17 @@ what it runs is safe.
 `module lint` on a ZIP runs `module inspect` first and unzips only when it reports no
 blockers; otherwise lint fails with the blockers and does not lint the contents.
 
+## The same check in the apps
+
+The Android app and the desktop app run the same zip rules (`:core`
+`ai.rootforge.os.module.ModuleArchiveCheck`, a Kotlin port of `core/module_archive.py`) before every
+module install: USB target from the phone, this phone through `su`, and USB target from the desktop.
+A zip with any blocker is refused before the `INSTALL MODULE` dialog and before anything is copied or
+pushed. The dialog and the dry run show the SHA-256, the scripts that will run as root, what else the
+module changes and any warnings. The This phone tab also shows a **Zip check** line as soon as a zip
+is picked. Differences from the CLI: ZIP64 and multi-disk archives are refused, and entry names
+without the UTF-8 flag are read as ISO-8859-1 rather than CP437.
+
 ## Refreshing a repository listing
 
 ```sh
@@ -176,7 +187,7 @@ No physical Android test or Android app build is claimed for this CLI-only slice
 1. Finish pinned upstream source/license review before importing any code.
 2. ~~Repository refresh and atomic offline cache~~: done (`module refresh`, `module fetch`, 2026-12-24). A listing is https plus a full parse, not signed; no repository config file yet.
 3. ~~Archive inspection~~ and digest check of a local file: done (`module inspect`, 2026-12-24). ~~Verified downloads~~ into an offline cache: done (`module fetch`, checksum required, 2026-12-24). Still open: conflict planning and installed-state reconciliation.
-4. Extend shared Kotlin core and the Android UI rather than copying CLI code or exposing arbitrary shell.
+4. ~~Zip check in the shared Kotlin core and the install paths~~: done (2026-12-24). Still open in the apps: catalog browsing, downloads and refresh.
 5. Add typed capability/plan operations to RootForge's existing paired bridge, DCA,
    VictorSuite and VictorLinux; keep all actual device changes bound to explicit local approval.
 6. Verify on physical devices and only then enable additional lifecycle operations.

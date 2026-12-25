@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Module zips are checked in the app before install (2026-12-25)
+- Android app and desktop app: every module install (USB target, this phone, desktop USB target) first runs the module zip check. A zip with unsafe paths, duplicate files, links or special files, encryption, an unusual compression method, a bad CRC or size, or a missing, misplaced or malformed `module.prop` is refused before the `INSTALL MODULE` dialog. The dialog and the dry run now list the scripts that run as root and any warnings, in place of "RootForge cannot check what is inside it". The This phone tab shows a **Zip check** line when a zip is picked.
+- `:core` `ModuleArchiveCheck` (Kotlin port of `rootforge module inspect`, 11 new tests), `LocalModules.plan` takes the check. Manual updated (docs and in-app Help). Not run on a phone or a desktop window.
+
 ### Storage by app (2026-12-24)
 - ADB screen, phone app and desktop: **Storage by app** → **Show storage** reads `dumpsys diskstats`: free space, photos/videos/audio/downloads/system totals, all app caches, and the 25 biggest apps split into app, data and cache. Read-only. ADB AppControl and similar tools show app sizes; RootForge showed only free space.
 - `:core` `storage/StorageByApp.kt`, 3 new tests. Sample written from AOSP `DiskStatsService` output; not run on a phone or a desktop window.

@@ -41,6 +41,7 @@ data class LocalInstallPlan(
 object LocalModules {
     const val STAGING = "/data/local/tmp/rf-module.zip"
     const val MODULES_DIR = "/data/adb/modules"
+    const val ZIP_CHECK_PENDING = "The zip is checked (paths, links, encryption, sizes, CRCs, module.prop) before anything is installed."
     const val NEVER_REBOOT = "RootForge will not reboot this phone. Use the Reboot button after install if the manager asks for it."
     const val MARKERS_SCRIPT = "ls -1 /data/adb"
 
@@ -85,6 +86,7 @@ object LocalModules {
         zipSize: Long,
         sha256: String,
         manager: RootManager,
+        check: ModuleArchiveReport? = null,
     ): LocalInstallPlan {
         val script = copyAndInstallScript(localPath, manager)
         val display = suShell(script)
@@ -95,7 +97,8 @@ object LocalModules {
             "SHA-256: $sha256",
             "Installed through: ${manager.label} on THIS phone (not a USB target).",
             "Command: $display",
-            "A module runs scripts as root on this phone at install and at every boot. RootForge cannot check what is inside it.",
+        ) + (check?.summaryLines() ?: listOf(ZIP_CHECK_PENDING)) + listOf(
+            "A module runs scripts as root on this phone at install and at every boot. The zip check does not review what they do.",
             "Only continue for a module you built or trust. A bad module can cause a bootloop.",
             NEVER_REBOOT,
         )
@@ -105,6 +108,7 @@ object LocalModules {
             "SHA-256: $sha256",
             "Manager: ${manager.label} ($install)",
             "Would run: $display",
+        ) + (check?.summaryLines() ?: listOf(ZIP_CHECK_PENDING)) + listOf(
             NEVER_REBOOT,
         )
         return LocalInstallPlan(

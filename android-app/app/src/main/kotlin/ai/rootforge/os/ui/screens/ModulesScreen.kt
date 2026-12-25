@@ -6,6 +6,7 @@ import ai.rootforge.os.core.humanSize
 import ai.rootforge.os.module.BuiltModule
 import ai.rootforge.os.module.InstalledModule
 import ai.rootforge.os.module.LocalModules
+import ai.rootforge.os.module.ModuleArchiveCheck
 import ai.rootforge.os.module.ModuleBuilder
 import ai.rootforge.os.module.ModuleRepo
 import ai.rootforge.os.module.ModuleRepos
@@ -256,10 +257,19 @@ private fun ThisPhoneTab(
 ) {
     var zip by remember { mutableStateOf<LibraryFile?>(null) }
     var sha by remember { mutableStateOf<String?>(null) }
+    var zipCheck by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(zip?.name, zip?.size) {
         sha = zip?.let { picked ->
             runCatching { withContext(Dispatchers.IO) { FileDigest.sha256Hex(picked.file) } }.getOrNull()
+        }
+        zipCheck = zip?.let { picked ->
+            withContext(Dispatchers.IO) {
+                runCatching { ModuleArchiveCheck.inspect(picked.file) }.fold(
+                    onSuccess = { r -> if (r.ok) "Passed (${r.runsAsRoot.size} root script(s), ${r.warnings.size} warning(s))" else r.refusal(picked.name) },
+                    onFailure = { e -> "Not a usable zip: ${e.message}" },
+                )
+            }
         }
     }
 
@@ -301,6 +311,7 @@ private fun ThisPhoneTab(
             KeyValueRow("File", picked.name)
             KeyValueRow("Size", humanSize(picked.size))
             KeyValueRow("SHA-256", sha ?: "hashing…")
+            KeyValueRow("Zip check", zipCheck ?: "checking…")
         }
         DryRunSwitch(dryRun, onDryRun)
         val preview = remember(zip?.name, zip?.size, sha, localManager) {
