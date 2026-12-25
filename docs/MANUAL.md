@@ -517,7 +517,9 @@ Before any module install (USB target, this phone, or the desktop app), RootForg
 
 **Repositories**
 
-This tab only opens known module-repository websites in the browser. RootForge does not fetch, index or vet modules. Some sites were unreachable when the list was written and are marked "not checked". **Links directory** (button on this screen) opens the fuller list.
+**Module listing** (top of this tab) reads a repository's `modules.json` (MMRL / MRepo v1 format). The address field starts with the Magisk-Modules-Alt-Repo listing; any plain https address works. **Refresh listing** downloads it only when tapped, keeps it only if the whole file is a valid listing (4 MiB at most), and keeps the old copy if the refresh fails. A listing is tied to the address it first came from: a listing with the same repository id from another address is refused. Search the kept listing, tap a module, and type its SHA-256. The listing gives no checksum, so get it from the module's author or a copy you trust. **Download to library** keeps the zip only if the SHA-256 matches, the **Module zip check** passes, and the zip's `module.prop` has the same id and `versionCode` as the listing. The file goes in the library as `<id>-<versionCode>.zip` and is picked in the install card below. Nothing is installed by the download.
+
+The rest of this tab only opens known module-repository websites in the browser. Some sites were unreachable when the list was written and are marked "not checked". **Links directory** (button on this screen) opens the fuller list.
 
 ### Links directory
 

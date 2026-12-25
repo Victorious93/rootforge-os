@@ -5,9 +5,11 @@ import ai.rootforge.os.core.LibraryFile
 import ai.rootforge.os.core.humanSize
 import ai.rootforge.os.module.BuiltModule
 import ai.rootforge.os.module.InstalledModule
+import ai.rootforge.os.module.KeptListing
 import ai.rootforge.os.module.LocalModules
 import ai.rootforge.os.module.ModuleArchiveCheck
 import ai.rootforge.os.module.ModuleBuilder
+import ai.rootforge.os.module.ModuleListingStore
 import ai.rootforge.os.module.ModuleRepo
 import ai.rootforge.os.module.ModuleRepos
 import ai.rootforge.os.module.RepoKind
@@ -33,11 +35,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
@@ -392,9 +397,11 @@ private fun RepositoriesTab(
 ) {
     var zip by remember { mutableStateOf<LibraryFile?>(null) }
 
+    ModuleListingCard(actions, idle) { zip = it }
+
     NoticeCard(
-        "RootForge only links to these places. It does not download, index or check anything from them, and a module " +
-            "runs scripts as root on the target. Prefer modules whose source you can read, and read it. " +
+        "The cards below only link to these places: RootForge does not download, index or check anything from them. " +
+            "A module runs scripts as root on the target. Prefer modules whose source you can read, and read it. " +
             "The Links directory (button above) has the fuller list, including Shizuku apps.",
     )
     RepoKind.entries.forEach { kind ->
@@ -425,6 +432,75 @@ private fun RepositoriesTab(
                 "with ADB → Install APK and enable them inside LSPosed.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun ModuleListingCard(actions: AppActions, idle: Boolean, onDownloaded: (LibraryFile) -> Unit) {
+    var kept by remember { mutableStateOf<List<KeptListing>>(emptyList()) }
+    var selectedRepo by remember { mutableStateOf<String?>(null) }
+    var url by remember { mutableStateOf(ModuleListingStore.SUGGESTED_URL) }
+    var query by remember { mutableStateOf("") }
+    var moduleId by remember { mutableStateOf<String?>(null) }
+    var sha by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { actions.moduleListingsKept { kept = it } }
+
+    ForgeCard("Module listing", "Refresh a repository's modules.json, then download a module with its SHA-256", Icons.Filled.CloudDownload) {
+        OutlinedTextField(
+            url, { url = it.trim() }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("Listing address (https)") },
+            supportingText = { Text("Kept only if it is a valid listing. A failed refresh keeps the copy you have.") },
+        )
+        ActionButton("Refresh listing", Icons.Filled.Refresh, ActionKind.Primary, enabled = idle && url.startsWith("https://")) {
+            actions.moduleListingRefresh(url) { fresh ->
+                kept = kept.filterNot { it.listing.repositoryId == fresh.listing.repositoryId } + fresh
+                selectedRepo = fresh.listing.repositoryId
+                moduleId = null
+            }
+        }
+        val current = kept.firstOrNull { it.listing.repositoryId == selectedRepo } ?: kept.firstOrNull()
+        if (current == null) {
+            Text("No listing kept yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            if (kept.size > 1) {
+                DropdownField("Listing", kept, current, { it.listing.repositoryName }, { selectedRepo = it.listing.repositoryId; moduleId = null })
+            }
+            KeyValueRow("Repository", current.listing.repositoryName)
+            KeyValueRow("Modules", "${current.listing.modules.size} usable, ${current.listing.rejected.size} set aside")
+            if (current.fetchedAt.isNotBlank()) KeyValueRow("Fetched", current.fetchedAt)
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search by name or id") })
+            val matches = remember(current, query) { current.listing.search(query, limit = 30) }
+            matches.forEach { m ->
+                val selected = m.id == moduleId
+                ActionButton(
+                    "${m.name} (${m.version})",
+                    if (selected) Icons.Filled.CheckCircle else null,
+                    if (selected) ActionKind.Tonal else ActionKind.Outline,
+                ) { moduleId = m.id; sha = "" }
+            }
+            val module = moduleId?.let { current.listing.find(it) }
+            if (module != null) {
+                KeyValueRow("Id", module.id)
+                KeyValueRow("versionCode", module.versionCode.toString())
+                KeyValueRow("From", runCatching { java.net.URI(module.zipUrl).host }.getOrNull() ?: module.zipUrl)
+                module.author?.let { KeyValueRow("Author", it) }
+                module.description?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                OutlinedTextField(
+                    sha, { sha = it.trim() }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Expected SHA-256") },
+                    supportingText = { Text("This listing gives no checksum. Get it from the module's author or a copy you trust.") },
+                )
+                val shaOk = Regex("[0-9a-fA-F]{64}").matches(sha)
+                ActionButton("Download to library", Icons.Filled.Download, enabled = idle && shaOk) {
+                    actions.moduleListingDownload(current.listing, module.id, sha) { onDownloaded(it) }
+                }
+                Text(
+                    "Kept only if the SHA-256 matches, the zip check passes and module.prop matches this listing. " +
+                        "Nothing is installed: pick it below to install.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

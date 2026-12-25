@@ -37,6 +37,7 @@ fun main(args: Array<String>) {
     val log = OutputLog(persistFile = File(home, "command-log.jsonl"))
     val library = Library(File(home, "library"))
     val buildCatalog = BuildCatalogStore(File(home, "build-catalog"))
+    val moduleListings = ai.rootforge.os.module.ModuleListingStore(File(home, "module-repos"))
     val approvals = ApprovalCenter()
     val tools = HostToolset.detect()
     val runner = ProcessRunner()
@@ -93,7 +94,7 @@ fun main(args: Array<String>) {
     application {
         val windowState = rememberWindowState(width = 1100.dp, height = 760.dp)
         val actions = remember {
-            DesktopActions(controller, settings, buildCatalog, scope) { "host adb (${tools.adb?.absolutePath ?: "missing"})" }
+            DesktopActions(controller, settings, buildCatalog, scope, moduleListings) { "host adb (${tools.adb?.absolutePath ?: "missing"})" }
         }
         Window(
             onCloseRequest = ::exitApplication,
