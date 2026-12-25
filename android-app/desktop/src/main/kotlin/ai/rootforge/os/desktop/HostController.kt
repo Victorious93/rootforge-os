@@ -33,6 +33,7 @@ import ai.rootforge.os.recovery.RecoveryProbe
 import ai.rootforge.os.recovery.RecoverySource
 import ai.rootforge.os.recovery.RootSession
 import ai.rootforge.os.recovery.RootShellResult
+import ai.rootforge.os.module.ModuleArchiveCheck
 import ai.rootforge.os.module.ModuleBuilder
 import ai.rootforge.os.module.ModuleSpec
 import ai.rootforge.os.root.BootImageInfo
@@ -1501,13 +1502,21 @@ class HostController(
 
     suspend fun installModuleOnTarget(zip: LibraryFile, manager: RootManager): Result<String> =
         operation("Install ${zip.name} via ${manager.label}") {
+            val check = ModuleArchiveCheck.inspect(zip.file)
+            if (!check.ok) {
+                check.blockers.forEach { log.warn("Module zip check: $it") }
+                throw IOException(check.refusal(zip.name))
+            }
+            log.info("Module zip check passed for ${zip.name}: ${check.entries} entries, sha256 ${check.sha256}")
+            check.warnings.forEach { log.warn("Module zip check: $it") }
             val approved = approvals.request(
                 title = "Install ${zip.name} as root",
                 lines = listOf(
                     "Module zip: ${zip.name} (${humanSize(zip.size)})",
-                    "SHA-256: ${FileDigest.sha256Hex(zip.file)}",
+                    "SHA-256: ${check.sha256}",
                     "Installed through: ${manager.label}",
-                    "A module runs scripts as root on the target at install and at every boot. RootForge cannot check what is inside it.",
+                ) + check.summaryLines() + listOf(
+                    "A module runs scripts as root on the target at install and at every boot. The zip check does not review what they do.",
                     "Only continue for a module you built or trust. A bad module can cause a bootloop.",
                 ),
                 phrase = "INSTALL MODULE",
