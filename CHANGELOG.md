@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Module listings in the app (2026-12-25)
+- Android app and desktop app, Modules → Repositories: new **Module listing** card. **Refresh listing** downloads a repository's `modules.json` over https on a tap and keeps it only if it is a valid listing (the old copy stays if a refresh fails; the same repository id from another address is refused). Search the listing, pick a module, type its SHA-256, and **Download to library** keeps the zip only if the checksum matches, the module zip check passes and `module.prop` matches the listing's id and `versionCode`. Nothing is installed by the download.
+- `:core` `ModuleListingParser` / `ModuleListingStore` (Kotlin port of `rootforge module refresh` and `module fetch`), 5 new tests. Manual updated (docs and in-app Help). Not run on a phone or a desktop window.
+
 ### Module zips are checked in the app before install (2026-12-25)
 - Android app and desktop app: every module install (USB target, this phone, desktop USB target) first runs the module zip check. A zip with unsafe paths, duplicate files, links or special files, encryption, an unusual compression method, a bad CRC or size, or a missing, misplaced or malformed `module.prop` is refused before the `INSTALL MODULE` dialog. The dialog and the dry run now list the scripts that run as root and any warnings, in place of "RootForge cannot check what is inside it". The This phone tab shows a **Zip check** line when a zip is picked.
 - `:core` `ModuleArchiveCheck` (Kotlin port of `rootforge module inspect`, 11 new tests), `LocalModules.plan` takes the check. Manual updated (docs and in-app Help). Not run on a phone or a desktop window.

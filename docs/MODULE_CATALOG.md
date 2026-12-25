@@ -182,12 +182,27 @@ PYTHONPATH=config/includes.chroot/usr/local/lib python3 -m unittest discover -s 
 The entire shell/Python suite and lint must still be run in a complete checkout/CI.
 No physical Android test or Android app build is claimed for this CLI-only slice.
 
+## Listings and downloads in the apps
+
+The Modules screen's Repositories tab (Android app and desktop app) has a **Module listing** card
+backed by `:core` `ai.rootforge.os.module.ModuleListingStore`, a Kotlin port of `module refresh` and
+`module fetch`. Refresh is https only, 4 MiB at most, parsed with the same entry rules as
+`parse_snapshot` (a real Alt-Repo listing gave the same 111 usable and 6 rejected entries as the CLI on
+2026-12-25), and kept as `<id>.json` plus `<id>.source.json` in `module-repos/` in the app's private
+files (`~/.rootforge/module-repos/` on the desktop). The same repository id from another address is
+refused; a failed refresh keeps the old copy. A download needs the user's SHA-256, is capped at
+512 MiB, must pass `ModuleArchiveCheck`, and its `module.prop` id and `versionCode` must match the
+listing; then it is moved into the library as `<id>-<versionCode>.zip`. Differences from the CLI:
+a download goes to the library rather than the offline cache, redirects are followed by the platform
+HTTP client and refused if they end on a non-https address, and a JSON object with a repeated key keeps
+the last value instead of being refused.
+
 ## Remaining #123 work
 
 1. Finish pinned upstream source/license review before importing any code.
 2. ~~Repository refresh and atomic offline cache~~: done (`module refresh`, `module fetch`, 2026-12-24). A listing is https plus a full parse, not signed; no repository config file yet.
 3. ~~Archive inspection~~ and digest check of a local file: done (`module inspect`, 2026-12-24). ~~Verified downloads~~ into an offline cache: done (`module fetch`, checksum required, 2026-12-24). Still open: conflict planning and installed-state reconciliation.
-4. ~~Zip check in the shared Kotlin core and the install paths~~: done (2026-12-24). Still open in the apps: catalog browsing, downloads and refresh.
+4. ~~Zip check in the shared Kotlin core and the install paths~~: done (2026-12-24). ~~Listing refresh, search and checksum-required download in the apps~~: done (2026-12-25).
 5. Add typed capability/plan operations to RootForge's existing paired bridge, DCA,
    VictorSuite and VictorLinux; keep all actual device changes bound to explicit local approval.
 6. Verify on physical devices and only then enable additional lifecycle operations.

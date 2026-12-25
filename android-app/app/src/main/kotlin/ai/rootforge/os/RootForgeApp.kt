@@ -54,6 +54,7 @@ class RootForgeApp : Application(), FleetThemeHost {
     val settings by lazy { AppSettings(getSharedPreferences("settings", MODE_PRIVATE)) }
     val library by lazy { Library(File(filesDir, "library")) }
     val buildCatalog by lazy { BuildCatalogStore(File(filesDir, "build-catalog")) }
+    val moduleListings by lazy { ai.rootforge.os.module.ModuleListingStore(File(filesDir, "module-repos")) }
     val usb by lazy { UsbHost(this) }
     val keyStore by lazy { AdbKeyStore(File(noBackupFilesDir, "adb")) }
     val wirelessScanner by lazy { ai.rootforge.os.adb.AndroidWirelessScanner(this, appScope, log) }
