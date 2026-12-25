@@ -22,6 +22,8 @@ data class ModuleArchiveReport(
     val features: List<String>,
     val blockers: List<String>,
     val warnings: List<String>,
+    /** Regular file entries, in archive order (used by the file-clash check). */
+    val files: List<String> = emptyList(),
 ) {
     val ok: Boolean get() = blockers.isEmpty()
 
@@ -198,6 +200,7 @@ object ModuleArchiveCheck {
             features = features,
             blockers = blockers.distinct(),
             warnings = warnings.distinct(),
+            files = files.toList(),
         )
     }
 

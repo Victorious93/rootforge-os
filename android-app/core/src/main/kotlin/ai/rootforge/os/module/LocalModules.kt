@@ -109,6 +109,7 @@ object LocalModules {
             "Manager: ${manager.label} ($install)",
             "Would run: $display",
         ) + (check?.summaryLines() ?: listOf(ZIP_CHECK_PENDING)) + listOf(
+            ModuleClash.DRY_RUN_NOTE,
             NEVER_REBOOT,
         )
         return LocalInstallPlan(
