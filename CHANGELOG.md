@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Phone app reopens the same phone after a fastboot reboot (2026-12-26)
+- Android phone app: Factory image flash, One-Tap Root, One-Tap Undo and Bootloop rescue reboot the target and then wait for fastboot. The reboot drops USB, and auto-connect cannot reopen the phone while that action still holds the device lock, so the wait always timed out. After a bootloader write, Factory image flash stopped with the radio and system not written. The waiter now reopens the same phone by serial.
+- `:core` `FastbootReconnect`, 6 new tests. Not run on a phone.
+
 ### File-clash warning for USB-target module installs (2026-12-25)
 - Android app and desktop app, Modules → install to a USB target: before the `INSTALL MODULE` confirmation, RootForge lists the installed modules' `system/` files on the target (`adb shell su -c`, read-only) and names any module that replaces the same files. If the list cannot be read, the dialog says the check did not run. A warning, not a refusal.
 - `:core` `ModuleClash.fromListing` / `ADB_SHELL_COMMAND`, 1 new test. Not run on a phone or a desktop window.
