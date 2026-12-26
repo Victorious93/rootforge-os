@@ -19,6 +19,7 @@ import ai.rootforge.os.edl.FirehoseClient
 import ai.rootforge.os.edl.SaharaClient
 import ai.rootforge.os.fastboot.FastbootClient
 import ai.rootforge.os.fastboot.FastbootException
+import ai.rootforge.os.fastboot.FastbootReconnect
 import ai.rootforge.os.fastboot.FastbootReply
 import ai.rootforge.os.fastboot.FlashPlanner
 import ai.rootforge.os.fastboot.FlashSafety
@@ -118,6 +119,8 @@ class TargetController(
     private var fastboot: FastbootClient? = null
     private var sahara: Pair<SaharaClient, BulkTransport>? = null
     @Volatile private var activeTarget: AttachedTarget? = null
+    /** Serial of the phone that is about to reboot; kept across the disconnect. */
+    @Volatile private var rebootWaitSerial: String? = null
 
     fun activeSerial(): String? = activeTarget?.rosterKey()
 
@@ -1380,10 +1383,12 @@ class TargetController(
         }
 
         override suspend fun rebootBootloader() {
+            rememberPhoneForRebootWait()
             runCatching { requireFastboot().reboot(RebootTarget.BOOTLOADER) }
         }
 
         override suspend fun rebootFastbootd() {
+            rememberPhoneForRebootWait()
             runCatching { requireFastboot().reboot(RebootTarget.FASTBOOTD) }
         }
 
@@ -1393,14 +1398,7 @@ class TargetController(
 
         override suspend fun waitForFastboot(timeoutMs: Long): Boolean {
             kotlinx.coroutines.delay(3000)
-            val deadline = System.currentTimeMillis() + timeoutMs
-            while (System.currentTimeMillis() < deadline) {
-                if (currentMode == TargetMode.FASTBOOT && fastboot != null) {
-                    if (runCatching { fastboot!!.getvar("product") }.isSuccess) return true
-                }
-                kotlinx.coroutines.delay(1000)
-            }
-            return false
+            return waitForSamePhoneFastboot(timeoutMs)
         }
 
         override suspend fun hostFastbootUpdate(imageZip: File, wipe: Boolean, onLine: (String) -> Unit) {
@@ -1475,18 +1473,13 @@ class TargetController(
         }
 
         override suspend fun adbRebootBootloader() {
+            rememberPhoneForRebootWait()
             log.command("adb reboot bootloader")
             requireAdb().reboot("bootloader")
         }
 
-        override suspend fun waitForFastboot(timeoutMs: Long): Boolean {
-            val deadline = System.currentTimeMillis() + timeoutMs
-            while (System.currentTimeMillis() < deadline) {
-                if (currentMode == TargetMode.FASTBOOT && fastboot != null) return true
-                kotlinx.coroutines.delay(1000)
-            }
-            return false
-        }
+        override suspend fun waitForFastboot(timeoutMs: Long): Boolean =
+            waitForSamePhoneFastboot(timeoutMs)
 
         override suspend fun fastbootGetvarAll(): Map<String, String> = requireFastboot().getvarAll()
 
@@ -1604,18 +1597,13 @@ class TargetController(
         }
 
         override suspend fun rebootToBootloader() {
+            rememberPhoneForRebootWait()
             log.command("adb reboot bootloader")
             requireAdb().reboot("bootloader")
         }
 
-        override suspend fun waitForFastboot(timeoutMs: Long): Boolean {
-            val deadline = System.currentTimeMillis() + timeoutMs
-            while (System.currentTimeMillis() < deadline) {
-                if (currentMode == TargetMode.FASTBOOT && fastboot != null) return true
-                kotlinx.coroutines.delay(1000)
-            }
-            return false
-        }
+        override suspend fun waitForFastboot(timeoutMs: Long): Boolean =
+            waitForSamePhoneFastboot(timeoutMs)
 
         override suspend fun fastbootGetvarAll(): Map<String, String> = requireFastboot().getvarAll()
 
@@ -1912,6 +1900,74 @@ class TargetController(
 
     private fun requireAdb(): AdbConnection = adb?.takeIf { it.connected } ?: throw IOException("The target is not connected over ADB (current mode: ${currentMode?.label ?: "none"}).")
     private fun requireFastboot(): FastbootClient = fastboot ?: throw IOException("The target is not in fastboot mode (current mode: ${currentMode?.label ?: "none"}). Use Reboot > Bootloader first.")
+
+    /** Keep the serial of the phone that is about to reboot, before USB drops. */
+    private fun rememberPhoneForRebootWait() {
+        val key = activeTarget?.rosterKey()
+        rebootWaitSerial = FastbootReconnect.serialOrNull(activeTarget?.serial)
+            ?: key?.let { FastbootReconnect.serialOrNull(identityState.value[it]?.serial) }
+            ?: FastbootReconnect.serialOrNull(rebootWaitSerial)
+    }
+
+    /**
+     * After a reboot the USB device re-enumerates and [onTargetsChanged] closes
+     * the old handle. Auto-connect cannot reopen it: this action still holds
+     * [SerialOpLock], and [connect] refuses a new connection while that lock is
+     * held. Open the same phone here, matching serial, without going through
+     * [connect].
+     */
+    private suspend fun waitForSamePhoneFastboot(timeoutMs: Long): Boolean {
+        val want = rebootWaitSerial
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            usb.refresh()
+            if (currentMode == TargetMode.FASTBOOT && fastboot != null) {
+                val live = runCatching { fastboot!!.getvar("serialno") }.getOrNull()
+                if (live != null && FastbootReconnect.accepts(want, activeTarget?.serial, live)) return true
+                disconnect()
+            }
+            val match = FastbootReconnect.candidates(usb.targets.value, want).singleOrNull()
+            if (match != null && reopenFastbootAfterReboot(match, want)) return true
+            kotlinx.coroutines.delay(1000)
+        }
+        return false
+    }
+
+    /** Opens [target] in fastboot while a flash or rescue is already holding the serial lock. */
+    private fun reopenFastbootAfterReboot(target: AttachedTarget, wantSerial: String?): Boolean {
+        val transport = try {
+            openTransport(target)
+        } catch (_: Exception) {
+            return false
+        }
+        return try {
+            synchronized(transportGate) {
+                disconnectUnlocked()
+                activeTarget = target
+                transportEpochValue++
+            }
+            val fb = FastbootClient(transport)
+            synchronized(transportGate) { fastboot = fb }
+            linkState.value = LinkState.Connected(TargetMode.FASTBOOT, target.publicLabel())
+            val vars = fb.getvarAll { logMasked(it) }
+            val live = vars["serialno"]
+            if (!FastbootReconnect.accepts(wantSerial, target.serial, live)) {
+                log.warn("The phone that came back is not the one that was being written. Waiting for the original phone.")
+                disconnect()
+                return false
+            }
+            val identity = DeviceIdentityParser.fromFastboot(vars, target)
+            publishIdentity(identity)
+            infoState.value = identity.toTargetInfo()
+            rebootWaitSerial = FastbootReconnect.serialOrNull(target.serial)
+                ?: FastbootReconnect.serialOrNull(live)
+                ?: rebootWaitSerial
+            true
+        } catch (_: Exception) {
+            disconnect()
+            false
+        }
+    }
 
     private fun captureAdb(boundEpoch: Long?): AdbConnection = synchronized(transportGate) {
         if (boundEpoch != null && boundEpoch != transportEpochValue) {
