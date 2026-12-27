@@ -65,7 +65,7 @@ through several front ends:
 
 - **Device checks before writes.** `device check` gives a go/no-go for the connected phone. Writes need a typed confirmation such as `FLASH <serial>`. An unknown slot, lock state or product blocks the write.
 - **Backups.** Partition backup and restore with a `manifest.json`, verify, and import of the older layout.
-- **Modules.** Magisk / KernelSU / APatch scaffolds, package/push/install helpers, linting, Zygisk header templates. Module names are shell-quoted in the generated `customize.sh`.
+- **Modules.** Magisk / KernelSU / APatch scaffolds, package/push/install helpers, linting, Zygisk header templates. Module names are shell-quoted in the generated `customize.sh`. Before a module install, on this phone and on USB targets, a file-clash check warns when another module replaces the same files. It also reads `/data/adb/modules_update`, where Magisk and KernelSU keep a module installed since the last boot, and names that module as installed and waiting for a reboot. The warning is not a refusal.
 - **OTA and boot images.** Payload extraction and inspection, boot patch and flash helpers.
 - **Emulator helpers.** Create, list and start rooted or unrooted Android emulator profiles (needs an x86_64 computer with KVM, the Linux virtualization feature).
 - **Logs.** Private (`0600`) JSON-lines logs with secret redaction and an audit trail for state-changing commands.
