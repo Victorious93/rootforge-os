@@ -211,13 +211,15 @@ comparison.
 
 Before the `INSTALL MODULE` confirmation on the Android app's This phone tab, and before a USB-target
 install from the phone app or the desktop app (through `adb shell su -c`), `:core`
-`ModuleClash.FILES_SCRIPT` lists every non-directory under each installed module's `system/`
-(through `su`, read-only; modules marked for removal are skipped) and `ModuleClash.find` compares it
+`ModuleClash.FILES_SCRIPT` lists every non-directory under each installed module's `system/` in
+`/data/adb/modules` and `/data/adb/modules_update` (through `su`, read-only; modules marked for
+removal are skipped) and `ModuleClash.find` compares it
 with the zip's entries. A clash is the same path in both, a file inside a folder the other module
 claims with `.replace`, or two `.replace` folders that overlap. The installed module with the zip's own
 id is the one being updated and is skipped. Clashes are warnings in the dialog and the log; they do not
 block the install. A listing that does not exit 0 is reported as not checked. A module installed since the last boot
-is still in `/data/adb/modules_update` and is not read [Likely]. Not covered: the This
+is read from `/data/adb/modules_update` and replaces its old copy in `/data/adb/modules` for the
+comparison, because that is what the next boot mounts. Not covered: the This
 phone dry run (it does not call `su`), files outside `system/`, and what a module's scripts change at
 boot.
 
