@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### File-clash check sees modules waiting for a reboot (2026-12-27)
+- The clash check before a module install (this phone and USB targets) also reads `/data/adb/modules_update`, where Magisk and KernelSU keep a module installed since the last boot. Such a module is named as "installed, waiting for a reboot", and it replaces its old copy for the comparison. Before this, a module installed a minute earlier was missed until the phone rebooted.
+- `:core` `ModuleClash` / `InstalledFiles`, 1 new test; the script was run with `sh` on a scratch tree. `docs/PHONE_TEST_MODULES.md` step 5 updated. Not run on a phone.
+
 ### Phone app reopens the same phone after a fastboot reboot (2026-12-26)
 - Android phone app: Factory image flash, One-Tap Root, One-Tap Undo and Bootloop rescue reboot the target and then wait for fastboot. The reboot drops USB, and auto-connect cannot reopen the phone while that action still holds the device lock, so the wait always timed out. After a bootloader write, Factory image flash stopped with the radio and system not written. The waiter now reopens the same phone by serial.
 - `:core` `FastbootReconnect`, 6 new tests. Not run on a phone.

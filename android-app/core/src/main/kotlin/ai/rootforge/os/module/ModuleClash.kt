@@ -7,11 +7,21 @@ data class ModuleClashHit(
     val enabled: Boolean,
     val count: Int,
     val examples: List<String>,
+    /** Installed since the last boot; its files take effect at the next reboot. */
+    val pending: Boolean = false,
 ) {
-    fun line(): String =
-        "File clash: $moduleId (${if (enabled) "enabled" else "disabled"}) also replaces $count of the same path(s), " +
-            "for example ${examples.joinToString(", ")}."
+    fun line(): String {
+        val state = when {
+            pending -> "installed, waiting for a reboot"
+            enabled -> "enabled"
+            else -> "disabled"
+        }
+        return "File clash: $moduleId ($state) also replaces $count of the same path(s), for example ${examples.joinToString(", ")}."
+    }
 }
+
+/** One installed module's claim on `system/` paths, as read by [ModuleClash.FILES_SCRIPT]. */
+data class InstalledFiles(val enabled: Boolean, val paths: Set<String>, val pending: Boolean = false)
 
 /**
  * Read-only check for modules that replace the same files. A module's `system/` tree is overlaid on
@@ -24,36 +34,51 @@ object ModuleClash {
     const val EXAMPLES = 3
     const val NOTE = "When two modules replace the same file only one copy takes effect, and RootForge does not choose which."
 
+    const val UPDATE_DIR = "/data/adb/modules_update"
+
     /**
-     * Lists every non-directory under each installed module's `system/` as `on|off <id>/system/...`.
-     * Modules marked for removal are skipped. Reads only; no reboot.
+     * Lists every non-directory under each module's `system/` as `on|off|new <id>/system/...`:
+     * `on`/`off` for `/data/adb/modules` (modules marked for removal are skipped), `new` for
+     * `/data/adb/modules_update`, where Magisk and KernelSU keep a module installed since the last boot.
+     * Reads only; no reboot.
      */
     val FILES_SCRIPT: String =
-        "cd ${LocalModules.MODULES_DIR} 2>/dev/null || exit 0; " +
+        "for base in ${LocalModules.MODULES_DIR} $UPDATE_DIR; do " +
+            "cd \"\$base\" 2>/dev/null || continue; " +
             "for d in */; do d=\"\${d%/}\"; " +
             "[ -d \"\$d/system\" ] || continue; " +
+            "if [ \"\$base\" = $UPDATE_DIR ]; then s=new; else " +
             "[ -f \"\$d/remove\" ] && continue; " +
-            "if [ -f \"\$d/disable\" ]; then s=off; else s=on; fi; " +
+            "if [ -f \"\$d/disable\" ]; then s=off; else s=on; fi; fi; " +
             "find \"\$d/system\" ! -type d 2>/dev/null | while IFS= read -r p; do echo \"\$s \$p\"; done; " +
-            "done"
+            "done; done"
 
-    /** Installed module id to (enabled, paths relative to the module, such as `system/bin/x`). */
-    fun parseFiles(output: String): Map<String, Pair<Boolean, Set<String>>> {
-        val out = LinkedHashMap<String, Pair<Boolean, MutableSet<String>>>()
+    /**
+     * Installed module id to its `system/` paths. A module waiting in `modules_update` replaces the
+     * copy in `modules` with the same id, because that is what the next boot will mount.
+     */
+    fun parseFiles(output: String): Map<String, InstalledFiles> {
+        val current = LinkedHashMap<String, Pair<Boolean, MutableSet<String>>>()
+        val pending = LinkedHashMap<String, MutableSet<String>>()
         output.lineSequence().take(MAX_LINES).forEach { raw ->
             val line = raw.trimEnd('\r')
             val state = when {
-                line.startsWith("on ") -> true
-                line.startsWith("off ") -> false
+                line.startsWith("on ") -> "on"
+                line.startsWith("off ") -> "off"
+                line.startsWith("new ") -> "new"
                 else -> return@forEach
             }
             val path = line.substringAfter(' ')
             val id = path.substringBefore('/')
             val rel = path.substringAfter('/', "")
             if (id.isEmpty() || !rel.startsWith("system/") || rel.split('/').any { it == ".." }) return@forEach
-            out.getOrPut(id) { state to linkedSetOf() }.second += rel
+            if (state == "new") pending.getOrPut(id) { linkedSetOf() } += rel
+            else current.getOrPut(id) { (state == "on") to linkedSetOf() }.second += rel
         }
-        return out.mapValues { (_, v) -> v.first to v.second.toSet() }
+        val out = LinkedHashMap<String, InstalledFiles>()
+        current.forEach { (id, v) -> if (id !in pending) out[id] = InstalledFiles(v.first, v.second.toSet()) }
+        pending.forEach { (id, paths) -> out[id] = InstalledFiles(enabled = true, paths = paths.toSet(), pending = true) }
+        return out
     }
 
     private class Claims(paths: Collection<String>) {
@@ -91,16 +116,16 @@ object ModuleClash {
         if (exitCode != 0) null else find(check.moduleProp["id"], check.files, parseFiles(output))
 
     /** Clashes between the zip's [zipFiles] (archive entry names) and the other installed modules. */
-    fun find(zipId: String?, zipFiles: Collection<String>, installed: Map<String, Pair<Boolean, Set<String>>>): List<ModuleClashHit> {
+    fun find(zipId: String?, zipFiles: Collection<String>, installed: Map<String, InstalledFiles>): List<ModuleClashHit> {
         val mine = Claims(zipFiles)
         if (mine.files.isEmpty() && mine.dirs.isEmpty()) return emptyList()
         return installed.filterKeys { it != zipId }.mapNotNull { (id, entry) ->
-            val theirs = Claims(entry.second)
+            val theirs = Claims(entry.paths)
             val shared = sortedSetOf<String>()
             shared += mine.files.filter { it in theirs.files || theirs.dirs.any { d -> under(it, d) } }
             shared += theirs.files.filter { f -> mine.dirs.any { d -> under(f, d) } }
             shared += mine.dirs.filter { d -> theirs.dirs.any { o -> under(d, o) || under(o, d) } }
-            if (shared.isEmpty()) null else ModuleClashHit(id, entry.first, shared.size, shared.take(EXAMPLES))
+            if (shared.isEmpty()) null else ModuleClashHit(id, entry.enabled, shared.size, shared.take(EXAMPLES), entry.pending)
         }.sortedWith(compareBy({ !it.enabled }, { it.moduleId }))
     }
 }
