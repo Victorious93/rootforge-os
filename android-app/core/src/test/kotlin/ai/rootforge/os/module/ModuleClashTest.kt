@@ -29,8 +29,8 @@ class ModuleClashTest {
     fun parsesOnlyWellFormedSystemPaths() {
         val parsed = ModuleClash.parseFiles(listing)
         assertEquals(setOf("busybox", "fonts", "debloat", "other", "same"), parsed.keys)
-        assertEquals(false, parsed.getValue("fonts").first)
-        assertEquals(setOf("system/xbin/busybox", "system/xbin/ls"), parsed.getValue("busybox").second)
+        assertEquals(false, parsed.getValue("fonts").enabled)
+        assertEquals(setOf("system/xbin/busybox", "system/xbin/ls"), parsed.getValue("busybox").paths)
     }
 
     @Test
@@ -94,5 +94,20 @@ class ModuleClashTest {
         assertEquals(null, ModuleClash.fromListing(check, out, 1))
         assertEquals(null, ModuleClash.fromListing(check, out, null))
         assertTrue(ModuleClash.ADB_SHELL_COMMAND.startsWith("su -c '"))
+    }
+
+    @Test
+    fun moduleWaitingForRebootReplacesItsOldCopyAndIsChecked() {
+        val out = """
+            on toybox/system/bin/old
+            new toybox/system/bin/new
+            new fresh/system/etc/rootforge-clash-test.txt
+        """.trimIndent()
+        val parsed = ModuleClash.parseFiles(out)
+        assertEquals(setOf("system/bin/new"), parsed.getValue("toybox").paths)
+        assertTrue(parsed.getValue("fresh").pending)
+        val hit = ModuleClash.find("b", listOf("system/etc/rootforge-clash-test.txt", "system/bin/old"), parsed).single()
+        assertEquals("fresh", hit.moduleId)
+        assertTrue(hit.line().contains("(installed, waiting for a reboot)"))
     }
 }
