@@ -1,4 +1,4 @@
-# Phone test checklist: module work (#161 to #165)
+# Phone test checklist: module work (#161 to #165, #169)
 
 Written 2026-12-27. Everything below passed unit tests and CI, but none of it has run on a real
 phone. This checklist is for the owner to run on a rooted phone and report back. Nothing here flashes
@@ -7,7 +7,7 @@ a partition. The test modules only add one text file and are removed at the end.
 ## What you need
 
 - A rooted phone (Magisk, KernelSU or APatch) that you can recover if something goes wrong.
-- The debug APK built from `main` after #165. In GitHub, open **Actions → Android APK**, pick the
+- The debug APK built from `main` after #169 (or after #165, with the note in step 5). In GitHub, open **Actions → Android APK**, pick the
   newest green run on `main`, and download the `rootforge-os-android-debug` artifact (you must be
   signed in). Unzip it and install the APK. It uses the same debug key as v0.3.2, so it should
   install over it without an uninstall [Likely].
@@ -35,13 +35,12 @@ gives the full record.
    the `su -c` command, the zip check summary, and a line saying file clashes are checked on a real
    install. Nothing is installed.
 4. **Install A (#164).** Turn dry run off and tap **Install on this phone**. Expected: the dialog says
-   no other installed module replaces the same files. Type `INSTALL MODULE`. Then **Reboot this phone**.
-   The reboot matters: Magisk and KernelSU keep a new module's files in `/data/adb/modules_update`
-   until the next boot, and the clash check reads `/data/adb/modules` only [Likely].
-5. **Clash warning (#164).** After the reboot, pick `rootforge_clash_test_b.zip` and tap **Install on
-   this phone**. Expected: the dialog says `rootforge_clash_test_a` (enabled) also replaces 1 of the
-   same paths, for example `system/etc/rootforge-clash-test.txt`. Tap **Cancel**; B does not need to
-   be installed.
+   no other installed module replaces the same files. Type `INSTALL MODULE`. Do not reboot yet.
+5. **Clash warning (#164, #169).** Pick `rootforge_clash_test_b.zip` and tap **Install on this phone**.
+   Expected: the dialog says `rootforge_clash_test_a` (installed, waiting for a reboot) also replaces 1
+   of the same paths, for example `system/etc/rootforge-clash-test.txt`. Tap **Cancel**. Then
+   **Reboot this phone**, start the B install again and check that A now shows as (enabled). Cancel
+   again; B does not need to be installed. An APK built before #169 does not see A until the reboot.
 6. **Listing refresh (#162).** Modules → Repositories → **Refresh listing** with the address already
    filled in. Expected: a repository name and a count such as "111 usable, 6 set aside" (the numbers
    may have changed since 2026-12-25). Search for any module and tap it.
