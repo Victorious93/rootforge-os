@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Phone app asks for USB access again after a fastboot reboot (2026-12-27)
+- Android phone app: Factory image flash, One-Tap Root, One-Tap Undo and Bootloop rescue reboot the target and wait for fastboot. The reboot drops USB, and Android revokes the temporary USB grant with it. The waiter ignored a phone that still needed permission, so the wait timed out. After a bootloader write, Factory image flash stopped with the radio and system not written. When exactly one fastboot device is waiting for permission, the waiter now asks for USB access again and keeps waiting.
+- `:core` `FastbootReconnect.permissionTarget`, 2 new tests. Not run on a phone.
+
 ### Phone app reopens the same phone after a fastboot reboot (2026-12-26)
 - Android phone app: Factory image flash, One-Tap Root, One-Tap Undo and Bootloop rescue reboot the target and then wait for fastboot. The reboot drops USB, and auto-connect cannot reopen the phone while that action still holds the device lock, so the wait always timed out. After a bootloader write, Factory image flash stopped with the radio and system not written. The waiter now reopens the same phone by serial.
 - `:core` `FastbootReconnect`, 6 new tests. Not run on a phone.

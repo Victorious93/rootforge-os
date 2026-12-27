@@ -9,7 +9,10 @@ import ai.rootforge.os.usb.TargetMode
  * handle; the waiter must open the same phone again, not whichever device
  * happens to appear. A device whose USB serial is present and different is
  * never a match. When the serial is unknown, a match is returned only if
- * exactly one permitted fastboot device is attached.
+ * exactly one permitted fastboot device is attached. After a reboot Android
+ * revokes the temporary USB grant, and the serial cannot be read until the
+ * user allows access again, so a single unpermitted fastboot device may be
+ * offered for a permission prompt.
  */
 object FastbootReconnect {
     fun serialOrNull(value: String?): String? =
@@ -28,6 +31,16 @@ object FastbootReconnect {
         val unknown = ready.filter { serialOrNull(it.serial) == null }
         return if (unknown.size == 1 && ready.size == 1) unknown else emptyList()
     }
+
+    /**
+     * The one fastboot device that still needs USB permission after a reboot.
+     * Empty when none are waiting, or when more than one unpermitted fastboot
+     * device is attached (asking for the wrong phone would be a guess). A
+     * permitted candidate already found by [candidates] wins: this is only
+     * used when that list is empty.
+     */
+    fun permissionTarget(targets: List<AttachedTarget>): AttachedTarget? =
+        targets.filter { it.mode == TargetMode.FASTBOOT && !it.hasPermission }.singleOrNull()
 
     /**
      * True when the opened phone is the one that rebooted. A matching USB

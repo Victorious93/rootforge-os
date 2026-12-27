@@ -5,6 +5,7 @@ import ai.rootforge.os.usb.AttachedTarget
 import ai.rootforge.os.usb.TargetMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,5 +68,21 @@ class FastbootReconnectTest {
     fun matchingUsbSerialDoesNotNeedFastbootSerialno() {
         assertTrue(FastbootReconnect.accepts("SER1", "SER1", null))
         assertTrue(FastbootReconnect.accepts("SER1", "SER1", "OTHER"))
+    }
+
+    @Test
+    fun oneUnpermittedFastbootDeviceCanBeOfferedForPermission() {
+        val denied = phone(null, permission = false, name = "usb-back")
+        assertEquals(denied, FastbootReconnect.permissionTarget(listOf(denied)))
+        assertTrue(FastbootReconnect.candidates(listOf(denied), "SER1").isEmpty())
+    }
+
+    @Test
+    fun twoUnpermittedFastbootDevicesAreNotGuessedForPermission() {
+        val a = phone(null, permission = false, name = "usb-a")
+        val b = phone(null, permission = false, name = "usb-b")
+        assertNull(FastbootReconnect.permissionTarget(listOf(a, b)))
+        assertNull(FastbootReconnect.permissionTarget(listOf(phone("SER1", mode = TargetMode.ADB, permission = false))))
+        assertNull(FastbootReconnect.permissionTarget(emptyList()))
     }
 }

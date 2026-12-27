@@ -121,6 +121,8 @@ class TargetController(
     @Volatile private var activeTarget: AttachedTarget? = null
     /** Serial of the phone that is about to reboot; kept across the disconnect. */
     @Volatile private var rebootWaitSerial: String? = null
+    /** USB device names already asked for permission during the current reboot wait. */
+    private val permissionAsked = mutableSetOf<String>()
 
     fun activeSerial(): String? = activeTarget?.rosterKey()
 
@@ -1918,6 +1920,7 @@ class TargetController(
      */
     private suspend fun waitForSamePhoneFastboot(timeoutMs: Long): Boolean {
         val want = rebootWaitSerial
+        permissionAsked.clear()
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             usb.refresh()
@@ -1928,6 +1931,15 @@ class TargetController(
             }
             val match = FastbootReconnect.candidates(usb.targets.value, want).singleOrNull()
             if (match != null && reopenFastbootAfterReboot(match, want)) return true
+            // A reboot drops USB, and Android revokes the temporary grant with
+            // it. Without permission the serial cannot be read, so ask again
+            // when exactly one fastboot device is waiting.
+            FastbootReconnect.permissionTarget(usb.targets.value)?.let { pending ->
+                if (permissionAsked.add(pending.deviceName)) {
+                    log.warn("The phone came back after the reboot, but USB access was revoked when it disconnected. Allow USB access to continue.")
+                    requestPermission(pending)
+                }
+            }
             kotlinx.coroutines.delay(1000)
         }
         return false
