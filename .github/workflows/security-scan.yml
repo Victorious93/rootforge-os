@@ -1,0 +1,135 @@
+# Security scan — report-only.
+#
+# Two checks, added fleet-wide on 2026-12-27:
+#   1. Secret scan: gitleaks over the full git history (only the new commits on a pull request).
+#   2. Dependency scan: osv-scanner over every lockfile it understands (npm, pnpm, yarn, Cargo,
+#      Go, pip, Maven ...) plus the direct Gradle dependencies listed by
+#      .github/security/gradle_direct_deps.py (version catalogs and literal coordinates;
+#      transitive Gradle dependencies are not covered).
+#
+# Findings show as warnings and in the run's summary. Both jobs always finish green, so this
+# never blocks a merge. Secret values are redacted: the report names the rule, file, line and
+# commit only. Tool binaries are pinned and checked against their published SHA-256.
+name: Security scan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install gitleaks 8.30.1
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/gitleaks.tgz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+
+      - name: Scan for committed secrets
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          report="$RUNNER_TEMP/gitleaks.json"
+          if [ -n "$BASE_SHA" ] && [ -n "$HEAD_SHA" ]; then
+            scope="the commits in this pull request"
+            set -- --log-opts="$BASE_SHA..$HEAD_SHA"
+          else
+            scope="the full git history"
+            set --
+          fi
+          status=0
+          "$RUNNER_TEMP/gitleaks" git . "$@" --redact --no-banner --exit-code 0 \
+            --report-format json --report-path "$report" || status=$?
+          python3 -I - "$report" "$scope" "$status" <<'PY'
+          import json, os, sys
+          report, scope, status = sys.argv[1], sys.argv[2], int(sys.argv[3])
+          out = open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8")
+          out.write(f"## Secret scan (gitleaks)\n\nScanned {scope}.\n\n")
+          if status != 0:
+              print(f"::warning title=Secret scan::gitleaks exited with {status}; see the log")
+              out.write(f"gitleaks exited with {status}, so this result is incomplete. See the log.\n")
+          try:
+              findings = json.load(open(report, encoding="utf-8")) or []
+          except (OSError, ValueError):
+              findings = []
+          if not findings:
+              out.write("No secrets found.\n")
+              sys.exit(0)
+          out.write(f"**{len(findings)} possible secret(s).** Values are redacted. "
+                    "If one is real, revoke or rotate it first: deleting the file does not "
+                    "remove it from git history.\n\n| Rule | File | Line | Commit |\n|---|---|---|---|\n")
+          for f in findings:
+              rule, path = f.get("RuleID", "?"), f.get("File", "?")
+              line, commit = f.get("StartLine", 0), (f.get("Commit") or "")[:10]
+              out.write(f"| {rule} | `{path}` | {line} | {commit} |\n")
+              print(f"::warning file={path},line={line},title=Possible secret ({rule})::"
+                    f"gitleaks rule {rule} matched in commit {commit}. Value redacted.")
+          PY
+
+  dependencies:
+    name: Dependency scan (osv-scanner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install osv-scanner 2.8.1
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/osv-scanner" \
+            https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          echo "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+
+      - name: Scan dependencies for known vulnerabilities
+        run: |
+          gradle="$RUNNER_TEMP/gradle-deps.json"
+          count=$(python3 -I .github/security/gradle_direct_deps.py . "$gradle")
+          set -- scan source --recursive --format markdown --output-file "$RUNNER_TEMP/osv.md"
+          if [ -s "$gradle" ]; then set -- "$@" -L "osv-scanner:$gradle"; fi
+          set -- "$@" .
+          status=0
+          "$RUNNER_TEMP/osv-scanner" "$@" || status=$?
+          {
+            echo "## Dependency scan (osv-scanner)"
+            echo
+            echo "Direct Gradle dependencies checked: ${count}. Transitive Gradle dependencies are not covered."
+            echo
+            case "$status" in
+              0) echo "No known vulnerabilities found." ;;
+              1) echo "**Known vulnerabilities found.** Upgrade the packages below where a fixed version exists." ;;
+              128) echo "No dependency manifests or lockfiles this scanner reads were found." ;;
+              *) echo "osv-scanner exited with ${status}, so this result is incomplete. See the log." ;;
+            esac
+            echo
+            [ -s "$RUNNER_TEMP/osv.md" ] && cat "$RUNNER_TEMP/osv.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ -s "$RUNNER_TEMP/osv.md" ] && cat "$RUNNER_TEMP/osv.md"
+          case "$status" in
+            0|128) ;;
+            1) echo "::warning title=Dependency scan::Known vulnerabilities found; see the run summary" ;;
+            *) echo "::warning title=Dependency scan::osv-scanner exited with ${status}; see the log" ;;
+          esac
+          exit 0
