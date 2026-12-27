@@ -432,7 +432,7 @@ android-app/          :core (shared, Apache-2.0), :app (Android APK), :desktop (
 docker/               Toolkit image (CLI + local API)
 tests/                Hermetic tests + stubs (adb/fastboot/su/…)
 docs/                 Architecture, platform support, security model, app docs, …
-Makefile · BUILD.md · HACKING.md · AGENTS.md · CLAUDE.md
+Makefile · BUILD.md · HACKING.md · AGENTS.md
 ```
 
 ## Documentation
