@@ -216,7 +216,8 @@ install from the phone app or the desktop app (through `adb shell su -c`), `:cor
 with the zip's entries. A clash is the same path in both, a file inside a folder the other module
 claims with `.replace`, or two `.replace` folders that overlap. The installed module with the zip's own
 id is the one being updated and is skipped. Clashes are warnings in the dialog and the log; they do not
-block the install. A listing that does not exit 0 is reported as not checked. Not covered: the This
+block the install. A listing that does not exit 0 is reported as not checked. A module installed since the last boot
+is still in `/data/adb/modules_update` and is not read [Likely]. Not covered: the This
 phone dry run (it does not call `su`), files outside `system/`, and what a module's scripts change at
 boot.
 
@@ -228,4 +229,5 @@ boot.
 4. ~~Zip check in the shared Kotlin core and the install paths~~: done (2026-12-24). ~~Listing refresh, search and checksum-required download in the apps~~: done (2026-12-25).
 5. Add typed capability/plan operations to RootForge's existing paired bridge, DCA,
    VictorSuite and VictorLinux; keep all actual device changes bound to explicit local approval.
-6. Verify on physical devices and only then enable additional lifecycle operations.
+6. Verify on physical devices and only then enable additional lifecycle operations. The owner's
+   checklist for #161 to #165 is `docs/PHONE_TEST_MODULES.md`.
