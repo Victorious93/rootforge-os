@@ -48,6 +48,9 @@ import ai.rootforge.os.root.BootImageParser
 import ai.rootforge.os.root.RootDetection
 import ai.rootforge.os.root.RootManager
 import ai.rootforge.os.root.RootPaths
+import ai.rootforge.os.root.parsePartitionBytes
+import ai.rootforge.os.root.stockBackupSizeMismatch
+import ai.rootforge.os.root.stockDumpFinished
 import ai.rootforge.os.usb.AttachedTarget
 import ai.rootforge.os.usb.BulkTransport
 import ai.rootforge.os.usb.TargetMode
@@ -1545,7 +1548,7 @@ class TargetController(
             val battery = ai.rootforge.os.health.PhoneHealth.parseBattery(batteryOut)
             val charging = battery.power?.let { !it.equals("Battery", ignoreCase = true) }
             val suOut = runCatching { conn.shell("su -c id", timeoutMs = 10_000) }.getOrNull()
-            val rooted = (suOut?.exitCode == null || suOut.exitCode == 0) && suOut?.output?.contains("uid=0") == true
+            val rooted = LocalModules.parseRooted(suOut?.output.orEmpty(), suOut?.exitCode)
             val firstApi = (props["ro.board.first_api_level"] ?: props["ro.product.first_api_level"])?.toIntOrNull()
             return ai.rootforge.os.root.RootDeviceProbe(
                 identity = identity,
@@ -1565,10 +1568,26 @@ class TargetController(
             val conn = requireAdb()
             val remote = "/data/local/tmp/rf-stock-$partition.img"
             val block = "/dev/block/by-name/$partition$slotSuffix"
+            runCatching { conn.shell("su -c 'rm -f $remote'", timeoutMs = 10_000) }
             val dd = conn.shell("su -c 'dd if=$block of=$remote bs=4096 && chmod 644 $remote'", timeoutMs = 120_000)
-            if (dd.exitCode != null && dd.exitCode != 0) throw IOException("Could not read $block as root: ${dd.output.ifBlank { "dd failed" }}")
+            if (!stockDumpFinished(dd.exitCode)) {
+                throw IOException("Could not read $block as root: ${dd.output.ifBlank { "dd failed (exit ${dd.exitCode ?: "none"})" }}")
+            }
+            val sizeRun = conn.shell("su -c 'blockdev --getsize64 $block'", timeoutMs = 15_000)
+            val partitionBytes = if (stockDumpFinished(sizeRun.exitCode)) {
+                parsePartitionBytes(sizeRun.output)
+            } else {
+                null
+            }
             return try {
-                pullToLibrary(remote, saveAsName)
+                val pulled = pullToLibrary(remote, saveAsName)
+                val mismatch = stockBackupSizeMismatch(pulled.size, partitionBytes)
+                if (mismatch != null) {
+                    pulled.file.delete()
+                    library.refresh()
+                    throw IOException(mismatch)
+                }
+                pulled
             } finally {
                 runCatching { conn.shell("rm -f $remote", timeoutMs = 10_000) }
             }

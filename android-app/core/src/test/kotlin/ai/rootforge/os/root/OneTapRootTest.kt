@@ -474,6 +474,23 @@ class OneTapRootTest {
     }
 
     @Test
+    fun stockDumpNeedsExitZeroAndTheFullPartitionSize() {
+        assertTrue(stockDumpFinished(0))
+        assertFalse(stockDumpFinished(1))
+        assertFalse("a missing exit status is not a finished dump", stockDumpFinished(null))
+        assertEquals(4096L, parsePartitionBytes("4096\n"))
+        assertNull(parsePartitionBytes("not a number"))
+        assertNull(parsePartitionBytes("0"))
+        assertNull(stockBackupSizeMismatch(4096, 4096))
+        assertTrue(stockBackupSizeMismatch(2048, 4096)!!.contains("2048"))
+        assertTrue(stockBackupSizeMismatch(4096, null)!!.contains("partition size"))
+        // A truncated dump can still look like a boot image: the header is at the start.
+        val truncated = tmp.newFile("short-boot.img")
+        truncated.writeBytes(fakeBootImage("stock-boot").copyOf(2048))
+        assertTrue(inspectBootImageFile(truncated) is BootImageParser.Result.Ok)
+    }
+
+    @Test
     fun backupRefusesBootImageSavedAsInitBoot() {
         val lib = Library(tmp.newFolder("lib-wrong-image"))
         val probe = pixel8Probe()
