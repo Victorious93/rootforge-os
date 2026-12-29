@@ -41,6 +41,8 @@ import ai.rootforge.os.root.BootImageInfo
 import ai.rootforge.os.root.BootImageParser
 import ai.rootforge.os.root.RootManager
 import ai.rootforge.os.root.RootPaths
+import ai.rootforge.os.root.parsePartitionBytes
+import ai.rootforge.os.root.stockBackupSizeMismatch
 import ai.rootforge.os.usb.AttachedTarget
 import ai.rootforge.os.usb.TargetMode
 import java.io.File
@@ -1390,12 +1392,20 @@ class HostController(
             require(slotSuffix == "" || slotSuffix == "_a" || slotSuffix == "_b") { "Unsupported slot suffix: $slotSuffix" }
             val remote = "/data/local/tmp/rf-stock-$partition.img"
             val block = "/dev/block/by-name/$partition$slotSuffix"
+            runCatching { adb(listOf("shell", "su", "-c", "rm -f $remote"), 10_000) }
             val dd = adb(listOf("shell", "su -c 'dd if=$block of=$remote bs=4096 && chmod 644 $remote'"), 120_000)
             if (!dd.ok) throw IOException("Could not read $block as root: ${dd.output.ifBlank { "dd exited ${dd.exit}" }}")
+            val sizeRun = adb(listOf("shell", "su -c 'blockdev --getsize64 $block'"), 15_000)
+            val partitionBytes = if (sizeRun.ok) parsePartitionBytes(sizeRun.output) else null
             val dest = library.fileFor(saveAsName)
             try {
                 val pull = adb(listOf("pull", remote, dest.absolutePath), 180_000)
                 if (!pull.ok) throw IOException("Could not pull $remote: ${pull.output}")
+                val mismatch = stockBackupSizeMismatch(dest.length(), partitionBytes)
+                if (mismatch != null) {
+                    dest.delete()
+                    throw IOException(mismatch)
+                }
                 library.refresh()
                 return LibraryFile(dest.name, dest)
             } finally {

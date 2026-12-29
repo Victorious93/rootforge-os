@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### One-Tap Root stock dump must finish and match the partition size (2026-12-29)
+- Android phone app: reading the stock boot image through `su` treated a missing ADB exit status as success, then saved whatever was pulled. A killed `dd` can leave a short file whose boot header still parses, and One-Tap Undo would write that truncated image back. The dump now requires exit 0, and the pulled file must be exactly `blockdev --getsize64` bytes. The desktop app uses the same size check. A missing `su` exit is also no longer treated as root being active.
+- `:core` `stockDumpFinished` / `stockBackupSizeMismatch`, 1 new test. Not run on a phone or a desktop window.
+
 ### File-clash check sees modules waiting for a reboot (2026-12-27)
 - The clash check before a module install (this phone and USB targets) also reads `/data/adb/modules_update`, where Magisk and KernelSU keep a module installed since the last boot. Such a module is named as "installed, waiting for a reboot", and it replaces its old copy for the comparison. Before this, a module installed a minute earlier was missed until the phone rebooted.
 - `:core` `ModuleClash` / `InstalledFiles`, 1 new test; the script was run with `sh` on a scratch tree. `docs/PHONE_TEST_MODULES.md` step 5 updated. Not run on a phone.

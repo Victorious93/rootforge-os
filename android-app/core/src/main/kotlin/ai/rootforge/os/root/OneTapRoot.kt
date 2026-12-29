@@ -741,6 +741,34 @@ class OneTapRootEngine(
 }
 
 /**
+ * A stock dump is finished only when the shell reported exit 0. A missing
+ * status means the ADB stream closed first (su killed, cable drop) and the
+ * file on the phone may be a partial copy.
+ */
+fun stockDumpFinished(exitCode: Int?): Boolean = exitCode == 0
+
+/**
+ * The pulled stock image must be exactly the partition size. A boot header
+ * can still parse after the tail is cut off, and One-Tap Undo would write
+ * that short file back.
+ */
+fun stockBackupSizeMismatch(pulledBytes: Long, partitionBytes: Long?): String? {
+    if (partitionBytes == null || partitionBytes <= 0L) {
+        return "Could not read the partition size. The incomplete copy was discarded."
+    }
+    if (pulledBytes != partitionBytes) {
+        return "The pulled stock image is $pulledBytes bytes; the partition is $partitionBytes bytes. " +
+            "The incomplete copy was discarded."
+    }
+    return null
+}
+
+/** First whole number in [output], or null when the size could not be read. */
+fun parsePartitionBytes(output: String): Long? =
+    output.trim().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.toLongOrNull()
+        ?.takeIf { it > 0L }
+
+/**
  * init_boot holds the ramdisk and has kernel size 0. boot holds the kernel.
  * Writing one onto the other partition can leave the phone unable to start,
  * and One-Tap Undo would restore the wrong file.
