@@ -1,6 +1,7 @@
 package ai.rootforge.os.fastboot
 
 import ai.rootforge.os.core.humanSize
+import ai.rootforge.os.root.BootImageParser
 
 enum class Risk(val label: String) { NORMAL("Standard"), ELEVATED("Elevated"), SEVERE("Severe: can brick the device") }
 
@@ -53,6 +54,9 @@ object FlashPlanner {
             val vendorBoot = magic.startsWith("VNDRBOOT")
             if (magic != "ANDROID!" && !vendorBoot) {
                 blockers += "'$partition' expects an Android boot-format image (ANDROID! or VNDRBOOT header); this file starts with ${magic.filter { it.isLetterOrDigit() }.ifEmpty { "other data" }}."
+            } else if (magic == "ANDROID!") {
+                val parsed = BootImageParser.parse(imageHead, ByteArray(0), imageSize)
+                if (parsed is BootImageParser.Result.Invalid) blockers += parsed.reason
             }
         }
         if (maxDownload != null && imageSize > maxDownload && !sparse) {

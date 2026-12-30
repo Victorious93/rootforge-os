@@ -25,7 +25,7 @@ class PixelFirmwareHelperTest {
     private fun sha256(f: File): String = sha256(f.readBytes())
 
     /** A minimal valid Android boot image (header version 4, small ramdisk). */
-    private fun fakeBootImage(seed: Int = 1, size: Int = 8192): ByteArray {
+    private fun fakeBootImage(seed: Int = 1, size: Int = 12_288): ByteArray {
         val b = ByteArray(size) { ((it * 7 + seed) % 251).toByte() }
         "ANDROID!".toByteArray(Charsets.US_ASCII).copyInto(b, 0)
         fun putInt(off: Int, v: Int) {
@@ -37,6 +37,7 @@ class PixelFirmwareHelperTest {
         putInt(8, 100) // kernel size
         putInt(12, 200) // ramdisk size
         putInt(40, 4) // header version
+        putInt(1580, 0) // v4 signature size
         return b
     }
 

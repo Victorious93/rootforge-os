@@ -62,6 +62,8 @@ Keep this section current: check off or remove items when they ship, and add new
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
 
+- 2026-12-30 — Victorious: boot image inspect and flash now refuse a file shorter than the kernel and ramdisk sizes in its header, so a cut-off patched image cannot be written. README updated. Fleet Guide: record that Fetch patched and Flash refuse a truncated boot image.
+
 - 2026-12-29 — Victorious: One-Tap Root stock dump now requires `su` exit 0 and a pulled file that matches the partition size, so a truncated boot image cannot be saved as the Undo backup. README updated. Fleet Guide: record that "read stock from phone" discards a dump with a missing exit status or the wrong size.
 
 - 2026-12-27 — Victorious: merged the earlier separate agent files (Claude tasks, ChatGPT tasks, and the shared handoff log) into this single AGENTS.md. The earlier handoff notes are kept below.
@@ -172,6 +174,8 @@ matrix: `docs/PLATFORM_SUPPORT.md`. Security: `docs/SECURITY_MODEL.md`. Plan:
 `AGENTS.md`.
 
 #### PROJECT STATE
+
+> **Update 2026-12-30 (truncated boot image refused):** branch `cursor/critical-bug-detection-automation-01f3`, on `main` `fa22dac`. `BootImageParser.parse` accepted any file that started with `ANDROID!`, even when the file was shorter than the kernel and ramdisk sizes in the header. One-Tap Root **Fetch patched** then wrote a safety file for that short `magisk_patched-*.img`, and Flash / Undo / Bootloop rescue could write it. The parser now requires the file to cover the header payload (page-padded). FlashPlanner uses the same check for `ANDROID!` images. Bootloop rescue `isBootImage` uses `inspectBootImageFile`. Stock dumps still also need the partition size. `:core:test` **786/0** (2 skipped; 3 new), `:desktop:test` **23/0**, `bash tests/run-tests.sh` **1119/0**, `bash tests/lint.sh` clean (shellcheck 0.11.0 via the repo wheel). `:app` not compiled here (no Android SDK). **Not run on a phone or a desktop window.**
 
 > **Update 2026-12-29 (One-Tap Root stock dump size):** branch `cursor/critical-bug-detection-automation-bb5f`, on `main` `62122c7`. Android One-Tap Root `readStockPartitionViaSu` treated a missing ADB exit status as success (`exitCode != null && exitCode != 0` was the only failure). If `su`/`dd` died after writing the boot header, the pull was saved as the stock backup. `inspectBootImageFile` still accepts that short file, so One-Tap Undo could flash a truncated image. The dump now requires exit 0, and the pulled file must equal `blockdev --getsize64`. Desktop gets the same size check. Android probe `currentRootActive` now uses `LocalModules.parseRooted` (exit 0 required). `:core:test` **783/0** (2 skipped; 1 new), `:desktop:test` **23/0**, `bash tests/run-tests.sh` **1119/0**, `bash tests/lint.sh` clean (shellcheck 0.11.0 via the repo wheel). `:app` not compiled here (no Android SDK). **Not run on a phone or a desktop window.**
 

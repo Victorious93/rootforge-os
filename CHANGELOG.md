@@ -7,6 +7,10 @@ Nothing here has been validated on real hardware, a booted ISO, a VM or a phone;
 
 ## Unreleased
 
+### Truncated boot images are refused before flash (2026-12-30)
+- The boot image parser now refuses a file that is shorter than the kernel, ramdisk and other payloads named in the header. Before this, a file that still started with `ANDROID!` was treated as valid. One-Tap Root could pull a cut-off `magisk_patched-*.img` from Download, write a safety file, and flash it. Flash Tools and Bootloop rescue use the same check. A stock dump still also has to match the partition size, because a dump can lose only padding and still cover the header payload.
+- `:core` `BootImageParser` / `FlashPlanner`, 3 new tests. Not run on a phone or a desktop window.
+
 ### One-Tap Root stock dump must finish and match the partition size (2026-12-29)
 - Android phone app: reading the stock boot image through `su` treated a missing ADB exit status as success, then saved whatever was pulled. A killed `dd` can leave a short file whose boot header still parses, and One-Tap Undo would write that truncated image back. The dump now requires exit 0, and the pulled file must be exactly `blockdev --getsize64` bytes. The desktop app uses the same size check. A missing `su` exit is also no longer treated as root being active.
 - `:core` `stockDumpFinished` / `stockBackupSizeMismatch`, 1 new test. Not run on a phone or a desktop window.

@@ -49,6 +49,32 @@ class BootImageParserTest {
         assertEquals(null to null, BootImageParser.decodeOsVersion(0))
     }
 
+    @Test
+    fun aFileShorterThanTheHeaderPayloadIsRejected() {
+        val head = ByteArray(2048)
+        "ANDROID!".toByteArray().copyInto(head)
+        writeInt(head, 8, 0x1000)
+        writeInt(head, 16, 0x2000)
+        writeInt(head, 36, 4096)
+        writeInt(head, 40, 2)
+        val r = BootImageParser.parse(head, ByteArray(0), 2048)
+        assertTrue(r is BootImageParser.Result.Invalid)
+        assertTrue((r as BootImageParser.Result.Invalid).reason.contains("truncated"))
+    }
+
+    @Test
+    fun aFileThatCoversTheHeaderPayloadIsAccepted() {
+        val head = ByteArray(2048)
+        "ANDROID!".toByteArray().copyInto(head)
+        writeInt(head, 8, 0x1000)
+        writeInt(head, 16, 0x2000)
+        writeInt(head, 36, 4096)
+        writeInt(head, 40, 2)
+        // header page + 1 kernel page + 2 ramdisk pages
+        val r = BootImageParser.parse(head, ByteArray(0), 16_384)
+        assertTrue(r is BootImageParser.Result.Ok)
+    }
+
     private fun writeInt(buf: ByteArray, offset: Int, value: Int) {
         buf[offset] = (value and 0xFF).toByte()
         buf[offset + 1] = ((value ushr 8) and 0xFF).toByte()

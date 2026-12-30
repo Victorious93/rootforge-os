@@ -480,7 +480,7 @@ Managers you can pick: Magisk, KernelSU, APatch, and **Kitsune** (marked unsuppo
 3. Install the manager APK on the target if it is not there, or open its download page.
 4. **Stage boot** — pushes the image to the target's Download folder.
 5. **Open manager** on the target. Patch the image there.
-6. **Fetch patched** pulls `magisk_patched-*.img` (or the matching prefix) back into the library.
+6. **Fetch patched** pulls `magisk_patched-*.img` (or the matching prefix) back into the library. A file that is shorter than the kernel and ramdisk sizes in its header is refused.
 7. Reboot the target to fastboot. **Boot once** to try it. Only then **Flash** (`FLASH boot`), with a sidecar.
 
 ### Modules

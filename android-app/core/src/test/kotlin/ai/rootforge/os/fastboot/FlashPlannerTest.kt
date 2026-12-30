@@ -9,12 +9,34 @@ import org.junit.Test
 class FlashPlannerTest {
     private val bootMagic = "ANDROID!".toByteArray() + ByteArray(8)
 
+    private fun bootHeader(): ByteArray {
+        val head = ByteArray(4096)
+        "ANDROID!".toByteArray().copyInto(head)
+        fun putInt(off: Int, v: Int) {
+            head[off] = (v and 0xFF).toByte()
+            head[off + 1] = ((v shr 8) and 0xFF).toByte()
+            head[off + 2] = ((v shr 16) and 0xFF).toByte()
+            head[off + 3] = ((v shr 24) and 0xFF).toByte()
+        }
+        putInt(8, 1024)
+        putInt(12, 512)
+        putInt(40, 4)
+        return head
+    }
+
     @Test
     fun aValidBootImageOnAnUnlockedDeviceIsAllowed() {
-        val plan = FlashPlanner.plan("boot", "a", "boot.img", 8 * 1024 * 1024, bootMagic, 256L * 1024 * 1024, true)
+        val plan = FlashPlanner.plan("boot", "a", "boot.img", 8 * 1024 * 1024, bootHeader(), 256L * 1024 * 1024, true)
         assertTrue(plan.allowed)
         assertEquals(Risk.NORMAL, plan.risk)
         assertEquals("FLASH boot", plan.confirmationPhrase)
+    }
+
+    @Test
+    fun aTruncatedBootImageIsRefused() {
+        val plan = FlashPlanner.plan("boot", "a", "boot.img", 2048, bootHeader(), null, true)
+        assertFalse(plan.allowed)
+        assertTrue(plan.blockers.any { it.contains("truncated") })
     }
 
     @Test

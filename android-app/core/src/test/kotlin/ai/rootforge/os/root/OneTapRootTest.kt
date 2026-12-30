@@ -31,11 +31,14 @@ class OneTapRootTest {
     val tmp = TemporaryFolder()
 
     private fun fakeBootImage(tag: String = "stock", headerVersion: Int = 4, kernelSize: Int = 1024): ByteArray {
-        val bytes = ByteArray(4096)
+        val ramdiskSize = 512
+        val page = 4096
+        fun pad(n: Int) = if (n <= 0) 0 else ((n + page - 1) / page) * page
+        val bytes = ByteArray(page + pad(kernelSize) + pad(ramdiskSize))
         "ANDROID!".toByteArray(Charsets.US_ASCII).copyInto(bytes, 0)
         val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         bb.putInt(8, kernelSize) // kernelSize; init_boot images use 0
-        bb.putInt(12, 512) // ramdiskSize
+        bb.putInt(12, ramdiskSize)
         bb.putInt(40, headerVersion)
         tag.toByteArray(Charsets.US_ASCII).copyInto(bytes, 44)
         return bytes
@@ -484,10 +487,9 @@ class OneTapRootTest {
         assertNull(stockBackupSizeMismatch(4096, 4096))
         assertTrue(stockBackupSizeMismatch(2048, 4096)!!.contains("2048"))
         assertTrue(stockBackupSizeMismatch(4096, null)!!.contains("partition size"))
-        // A truncated dump can still look like a boot image: the header is at the start.
         val truncated = tmp.newFile("short-boot.img")
         truncated.writeBytes(fakeBootImage("stock-boot").copyOf(2048))
-        assertTrue(inspectBootImageFile(truncated) is BootImageParser.Result.Ok)
+        assertTrue(inspectBootImageFile(truncated) is BootImageParser.Result.Invalid)
     }
 
     @Test

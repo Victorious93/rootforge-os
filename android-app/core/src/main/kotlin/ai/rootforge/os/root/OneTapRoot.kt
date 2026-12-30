@@ -748,9 +748,9 @@ class OneTapRootEngine(
 fun stockDumpFinished(exitCode: Int?): Boolean = exitCode == 0
 
 /**
- * The pulled stock image must be exactly the partition size. A boot header
- * can still parse after the tail is cut off, and One-Tap Undo would write
- * that short file back.
+ * The pulled stock image must be exactly the partition size. A dump can
+ * lose only the padding or AVB footer and still cover the header payload,
+ * and One-Tap Undo would write that short file back.
  */
 fun stockBackupSizeMismatch(pulledBytes: Long, partitionBytes: Long?): String? {
     if (partitionBytes == null || partitionBytes <= 0L) {
