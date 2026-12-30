@@ -1,6 +1,7 @@
 package ai.rootforge.os.root
 
 import ai.rootforge.os.core.asLe
+import java.nio.ByteBuffer
 
 /** Read-only facts from an Android boot image header; nothing here modifies the image. */
 data class BootImageInfo(
@@ -27,10 +28,13 @@ object BootImageParser {
     fun parse(head: ByteArray, tail: ByteArray, totalSize: Long): Result {
         if (head.size < 1648 || !head.copyOfRange(0, 8).contentEquals(MAGIC)) {
             return Result.Invalid(
-                if (head.size >= 8 && String(head, 0, 8, Charsets.ISO_8859_1) == "VNDRBOOT") {
-                    "This is a vendor_boot image, not a boot image. Root patching targets boot or init_boot."
-                } else {
-                    "Not an Android boot image (missing ANDROID! magic)."
+                when {
+                    head.size >= 8 && String(head, 0, 8, Charsets.ISO_8859_1) == "VNDRBOOT" ->
+                        "This is a vendor_boot image, not a boot image. Root patching targets boot or init_boot."
+                    head.size >= 8 && head.copyOfRange(0, 8).contentEquals(MAGIC) ->
+                        "This boot image is truncated: the header is cut off."
+                    else ->
+                        "Not an Android boot image (missing ANDROID! magic)."
                 },
             )
         }
@@ -54,11 +58,62 @@ object BootImageParser {
             osVersionRaw = b.getInt(44)
             cmdline = cString(head, 64, 512) + cString(head, 608, 1024)
         }
+        val minBytes = payloadMinBytes(head, headerVersion, kernelSize, ramdiskSize, pageSize)
+            ?: return Result.Invalid("This boot image header is incomplete or has a bad page size.")
+        if (totalSize < minBytes) {
+            return Result.Invalid(
+                "This boot image is truncated: the header describes at least $minBytes bytes, but the file is $totalSize bytes.",
+            )
+        }
         val (ver, patch) = decodeOsVersion(osVersionRaw)
         return Result.Ok(
             BootImageInfo(headerVersion, kernelSize, ramdiskSize, pageSize, ver, patch, cmdline.trim(), hasAvbFooter(tail), totalSize),
         )
     }
+
+    /**
+     * Bytes the header says the image must contain, including page padding.
+     * A file shorter than this is missing kernel, ramdisk, or another payload
+     * the bootloader will try to load. Extra padding or an AVB footer is fine.
+     */
+    internal fun payloadMinBytes(
+        head: ByteArray,
+        headerVersion: Int,
+        kernelSize: Long,
+        ramdiskSize: Long,
+        pageSize: Int,
+    ): Long? {
+        val b = head.asLe()
+        val page = if (headerVersion >= 3) {
+            4096
+        } else {
+            if (pageSize < 2048 || pageSize > 65536 || pageSize and (pageSize - 1) != 0) return null
+            pageSize
+        }
+        var pages = 1L + pages(kernelSize, page) + pages(ramdiskSize, page)
+        if (headerVersion < 3) {
+            pages += pages(u32(b, 24), page)
+            if (headerVersion >= 1) {
+                if (head.size < 1636) return null
+                pages += pages(u32(b, 1632), page)
+            }
+            if (headerVersion >= 2) {
+                if (head.size < 1652) return null
+                pages += pages(u32(b, 1648), page)
+            }
+        } else if (headerVersion >= 4) {
+            if (head.size < 1584) return null
+            pages += pages(u32(b, 1580), page)
+        }
+        val bytes = pages * page
+        return if (bytes < 0L) null else bytes
+    }
+
+    private fun pages(size: Long, page: Int): Long =
+        if (size <= 0L) 0L else (size + page - 1) / page
+
+    private fun u32(b: ByteBuffer, offset: Int): Long =
+        b.getInt(offset).toLong() and 0xFFFFFFFFL
 
     /** A signed image ends with a 64-byte AVB footer that begins with "AVBf". */
     private fun hasAvbFooter(tail: ByteArray): Boolean {

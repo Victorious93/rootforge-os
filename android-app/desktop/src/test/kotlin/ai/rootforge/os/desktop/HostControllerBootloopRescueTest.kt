@@ -24,11 +24,15 @@ import org.junit.Test
 
 class HostControllerBootloopRescueTest {
     private fun fakeBootImage(tag: String): ByteArray {
-        val bytes = ByteArray(4096)
+        val kernelSize = 1024
+        val ramdiskSize = 512
+        val page = 4096
+        fun pad(n: Int) = if (n <= 0) 0 else ((n + page - 1) / page) * page
+        val bytes = ByteArray(page + pad(kernelSize) + pad(ramdiskSize))
         "ANDROID!".toByteArray(Charsets.US_ASCII).copyInto(bytes, 0)
         val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        bb.putInt(8, 1024)
-        bb.putInt(12, 512)
+        bb.putInt(8, kernelSize)
+        bb.putInt(12, ramdiskSize)
         bb.putInt(40, 4)
         tag.toByteArray(Charsets.US_ASCII).copyInto(bytes, 44)
         return bytes

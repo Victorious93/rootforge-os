@@ -12,12 +12,13 @@ import ai.rootforge.os.fastboot.FlashManifest
 import ai.rootforge.os.fastboot.FlashPlanner
 import ai.rootforge.os.fastboot.FlashSafety
 import ai.rootforge.os.fastboot.TargetIdentity
+import ai.rootforge.os.root.BootImageParser
 import ai.rootforge.os.root.OneTapRootBackupStore
 import ai.rootforge.os.root.RootBackupRecord
+import ai.rootforge.os.root.inspectBootImageFile
 import ai.rootforge.os.usb.TargetMode
 import java.io.File
 import java.io.IOException
-import java.io.RandomAccessFile
 
 /** What the phone is doing right now, as far as RootForge can tell over USB or Wi-Fi. */
 enum class RescueMode(val label: String, val plain: String) {
@@ -316,9 +317,7 @@ object BootloopRescueBackups {
 
     fun isBootImage(file: File): Boolean {
         if (!file.isFile || file.length() < 8) return false
-        val head = ByteArray(8)
-        RandomAccessFile(file, "r").use { it.readFully(head) }
-        return String(head, Charsets.ISO_8859_1) == "ANDROID!"
+        return inspectBootImageFile(file) is BootImageParser.Result.Ok
     }
 }
 
